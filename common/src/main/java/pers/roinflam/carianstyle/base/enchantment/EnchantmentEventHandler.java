@@ -437,6 +437,14 @@ public class EnchantmentEventHandler {
     }
 
     /**
+     * 六个装备槽上有没有生效中的本模组附魔（和 {@link #levelIn} 等查询读同一份快照，同一 tick 内只判变一次）。
+     * 只看持有者自己附魔的 tick 监听可以先拿它挡掉身上一件都没有的玩家。
+     */
+    public static boolean hasTickEnchantments(@Nonnull Player player) {
+        return !snapshotOf(player).isEmpty();
+    }
+
+    /**
      * 取某个玩家当前的附魔快照，必要时重扫。
      * <p>同一 tick 内多次调用只扫一次，见 {@code PlayerEquipmentCache#getOrRescan}。</p>
      *

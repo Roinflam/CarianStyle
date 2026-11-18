@@ -12,6 +12,7 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import pers.roinflam.carianstyle.base.enchantment.EnchantmentEventHandler;
 import pers.roinflam.carianstyle.event.PlayerEvent;
 import pers.roinflam.carianstyle.bus.SubscribeEvent;
 import org.jetbrains.annotations.NotNull;
@@ -209,8 +210,10 @@ public class EnchantmentStarlight extends EnchantmentBase {
         if (evt.getEntity().level().isClientSide) return;
 
         Player entity = evt.getEntity();
+        if (!EnchantmentEventHandler.hasTickEnchantments(entity)) return;
         Enchantment starlight = EnchantmentRegistry.getEnchantmentByClass(EnchantmentStarlight.class);
-        if (starlight == null) return;
+        // 自己的护甲扫描不看禁用名单，这里补上，禁用了就不发光
+        if (starlight == null || EnchantmentBase.isEnchantmentDisabled(starlight)) return;
 
         // v2.2：先查缓存再决定要不要解析 NBT。
         // computeIfAbsent 只在玩家首次 tick 时创建条目，之后是一次 Map 查询。

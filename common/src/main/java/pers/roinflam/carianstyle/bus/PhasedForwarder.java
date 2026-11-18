@@ -21,8 +21,8 @@ import java.util.function.Function;
  * </ul>
  * <p>
  * 最高档新建包装对象，同时取一份本模组总线的监听表快照，五档都按这份分发：分发途中登记 / 注销的监听
- * 从下一次事件才生效（平台总线也是整次分发用同一份表）。最高档时没有任何监听就不建包装、不进表，
- * 后面几档直接返回，平台事件照常往下走。
+ * 从下一次事件才生效（平台总线也是整次分发用同一份表）。最高档时没有任何监听，或者监听全在后面同一档，
+ * 就不进表：后面几档各按此刻的表分发，空档不建包装，平台事件照常往下走。
  * </p>
  * <p>
  * 同一个平台事件对象在自己的分发里被再发一次（重入）时，每次最高档压一帧、最低档弹一帧，
@@ -39,7 +39,7 @@ public final class PhasedForwarder<P, W extends Event> {
     private final Function<P, W> wrap;
     private final ConcurrentMap<P, Frame<W>> live = new MapMaker().weakKeys().makeMap();
     /**
-     * 表里大约有几帧。为 0 时中间几档不用查表（没人监听时每个平台事件只剩最高档一次查表）。
+     * 表里大约有几帧。为 0 时后面几档不用查包装表。
      * 监听抛异常时最低档不会走到，帧靠弱键回收，这个数不会减回去，只是少了这条捷径，结果不受影响。
      */
     private final AtomicInteger frames = new AtomicInteger();
@@ -53,8 +53,13 @@ public final class PhasedForwarder<P, W extends Event> {
     /** 平台总线在 {@code priority} 这一档调到转发监听时调用。 */
     public void phase(P platformEvent, EventPriority priority) {
         if (priority == EventPriority.HIGHEST) {
-            CarianEventBus.Snapshot snap = bus.snapshot(wrapperType);
             Frame<W> outer = frames.get() == 0 ? null : live.get(platformEvent);
+            // 监听全在最高档之后的同一档（tick 类事件都是 NORMAL）：只建一个包装，用不着跨档对上同一个对象，
+            // 不进表、不建帧，到那一档直接分发（见下面没有帧的那条路）
+            if (outer == null && bus.onlyPhase(wrapperType) > EventPriority.HIGHEST.ordinal()) {
+                return;
+            }
+            CarianEventBus.Snapshot snap = bus.snapshot(wrapperType);
             if (snap.isEmpty() && outer == null) {
                 return;
             }
@@ -67,11 +72,11 @@ public final class PhasedForwarder<P, W extends Event> {
             }
             return;
         }
-        if (frames.get() == 0) {
-            return;
-        }
-        Frame<W> f = live.get(platformEvent);
+        Frame<W> f = frames.get() == 0 ? null : live.get(platformEvent);
         if (f == null) {
+            // 没有帧：最高档时监听全在后面某一档，或者根本没有监听。按此刻的表分发这一档，空档不建包装。
+            // 和帧那条路差在分发途中改了监听表时：新挂的这次就可能收到，各档也可能各拿一个包装
+            bus.postPhase(wrapperType, priority, platformEvent, wrap);
             return;
         }
         try {

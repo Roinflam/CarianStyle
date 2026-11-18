@@ -97,6 +97,9 @@ public class EnchantmentBlessedDewTalisman extends EnchantmentBase {
         // 只在START阶段执行
 
         Player player = evt.getEntity();
+        if (!EnchantmentEventHandler.hasTickEnchantments(player)) {
+            return;
+        }
 
         // 优化1: 使用计数器控制执行频率,每20tick(1秒)执行一次
         int tickCounter = EnchantmentDataManager.incrementCounter(COUNTER_ID, player.getUUID());
