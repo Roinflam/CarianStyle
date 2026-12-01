@@ -127,6 +127,11 @@ public final class ConfigLoader {
 
         public final ForgeConfigSpec.BooleanValue hideStealthHitbox;
 
+        public final ForgeConfigSpec.IntValue goldenVowVictimMaxLevel;
+        public final ForgeConfigSpec.IntValue goldenVowAttackerMaxLevel;
+        public final ForgeConfigSpec.IntValue erdtreeProtectionMaxLevel;
+        public final ForgeConfigSpec.IntValue incisionMaxLevel;
+
         /**
          * 构造配置
          *
@@ -437,6 +442,49 @@ public final class ConfigLoader {
                     .define("hideStealthHitbox", true);
 
             builder.pop();
+
+            builder.comment("")
+                    .comment("═══════════════════════════════════════════════════════════════")
+                    .comment("Effect Level Caps")
+                    .comment("效果等级上限")
+                    .comment("═══════════════════════════════════════════════════════════════")
+                    .comment("Caps the level these effects count as, whatever gave them (other mods, commands, beacons).")
+                    .comment("限制以下效果参与计算的等级，不论效果来自哪里（其他模组、指令等）。")
+                    .comment("Enchantments of this mod already cap the levels they give; this only matters when")
+                    .comment("本模组附魔给出的效果等级本身已有上限，这里只在别的途径给出更高等级时起作用。")
+                    .comment("something else hands out higher levels. 0 = no cap.")
+                    .comment("0 表示不限制。")
+                    .push("effectLevelCap");
+
+            goldenVowVictimMaxLevel = builder
+                    .comment("Golden Vow, damage taken: -10% per level, so level 10 is full immunity.")
+                    .comment("黄金树立誓（受击方）：每级减伤 10%，10 级即完全免伤。")
+                    .comment("Default: 0")
+                    .comment("默认值：0")
+                    .defineInRange("goldenVowVictimMaxLevel", 0, 0, 255);
+
+            goldenVowAttackerMaxLevel = builder
+                    .comment("Golden Vow, damage dealt: +15% per level.")
+                    .comment("黄金树立誓（攻击方）：每级增伤 15%。")
+                    .comment("Default: 0")
+                    .comment("默认值：0")
+                    .defineInRange("goldenVowAttackerMaxLevel", 0, 0, 255);
+
+            erdtreeProtectionMaxLevel = builder
+                    .comment("Protection of the Erdtree: -20% per level against damage without a living attacker.")
+                    .comment("黄金树庇护：对没有生物攻击者的伤害每级减伤 20%，5 级即完全免伤。")
+                    .comment("Default: 0")
+                    .comment("默认值：0")
+                    .defineInRange("erdtreeProtectionMaxLevel", 0, 0, 255);
+
+            incisionMaxLevel = builder
+                    .comment("Incision: attack damage, attack speed and the armor penalty scale with level.")
+                    .comment("切腹：攻击力、攻击速度加成和护甲、韧性削减随等级成倍放大。")
+                    .comment("Default: 0")
+                    .comment("默认值：0")
+                    .defineInRange("incisionMaxLevel", 0, 0, 255);
+
+            builder.pop();
         }
     }
 
@@ -554,6 +602,18 @@ public final class ConfigLoader {
      */
     public static boolean hideStealthHitbox = true;
 
+    public static int goldenVowVictimMaxLevel = 0;
+    public static int goldenVowAttackerMaxLevel = 0;
+    public static int erdtreeProtectionMaxLevel = 0;
+    public static int incisionMaxLevel = 0;
+
+    /**
+     * 效果等级（amplifier + 1）按上限截断，cap 为 0 时原样返回
+     */
+    public static int capEffectLevel(int level, int cap) {
+        return cap > 0 ? Math.min(level, cap) : level;
+    }
+
     /**
      * 从配置规范同步到静态字段
      * <p>
@@ -598,6 +658,11 @@ public final class ConfigLoader {
 
         // v2.5新增：同步隐身碰撞箱屏蔽开关
         hideStealthHitbox = COMMON.hideStealthHitbox.get();
+
+        goldenVowVictimMaxLevel = COMMON.goldenVowVictimMaxLevel.get();
+        goldenVowAttackerMaxLevel = COMMON.goldenVowAttackerMaxLevel.get();
+        erdtreeProtectionMaxLevel = COMMON.erdtreeProtectionMaxLevel.get();
+        incisionMaxLevel = COMMON.incisionMaxLevel.get();
 
         // 静态字段全部换完再递增版本号：isDisabled() 读到新版本号时一定能看到新的 uninstallEnchantment
         BAKE_GENERATION.incrementAndGet();

@@ -7,6 +7,7 @@ import pers.roinflam.carianstyle.event.damage.LivingDamageEvent;
 import pers.roinflam.carianstyle.bus.EventPriority;
 import pers.roinflam.carianstyle.bus.SubscribeEvent;
 import pers.roinflam.carianstyle.base.potion.icon.IconBase;
+import pers.roinflam.carianstyle.config.ConfigLoader;
 
 import javax.annotation.Nonnull;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
@@ -53,7 +54,8 @@ public class MobEffectProtectionOfTheErdtree extends IconBase {
         if (victim.hasEffect(pers.roinflam.carianstyle.init.CarianStylePotion.PROTECTION_OF_THE_ERDTREE.get())) {
             int amplifier = victim.getEffect(pers.roinflam.carianstyle.init.CarianStylePotion.PROTECTION_OF_THE_ERDTREE.get()).getAmplifier();
             // 倍率不能小于 0：效果等级还可能被野兽健壮这类附魔抬高，负的伤害量会变成回血
-            evt.setAmount(evt.getAmount() * Math.max(0.0f, 1 - (amplifier + 1) * 0.2f));
+            int level = ConfigLoader.capEffectLevel(amplifier + 1, ConfigLoader.erdtreeProtectionMaxLevel);
+            evt.setAmount(evt.getAmount() * Math.max(0.0f, 1 - level * 0.2f));
         }
     }
 

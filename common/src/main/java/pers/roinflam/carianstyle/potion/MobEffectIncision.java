@@ -10,6 +10,7 @@ import pers.roinflam.carianstyle.event.LivingHealEvent;
 import pers.roinflam.carianstyle.bus.EventPriority;
 import pers.roinflam.carianstyle.bus.SubscribeEvent;
 import pers.roinflam.carianstyle.base.potion.icon.IconBase;
+import pers.roinflam.carianstyle.config.ConfigLoader;
 import pers.roinflam.carianstyle.enchantment.recollect.EnchantmentTimeReversal;
 import pers.roinflam.carianstyle.init.CarianStylePotion;
 import pers.roinflam.carianstyle.source.NewDamageSource;
@@ -225,6 +226,13 @@ public class MobEffectIncision extends IconBase {
     /**
      * 治疗量+60%
      */
+    // 攻击、攻速、护甲韧性这几项修饰按 (amplifier + 1) 倍放大，别的途径给的高等级在这里截住
+    @Override
+    public double getAttributeModifierValue(int amplifier, @Nonnull AttributeModifier modifier) {
+        int level = ConfigLoader.capEffectLevel(amplifier + 1, ConfigLoader.incisionMaxLevel);
+        return super.getAttributeModifierValue(level - 1, modifier);
+    }
+
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onLivingHeal(@Nonnull LivingHealEvent evt) {
         if (evt.getEntity().level().isClientSide) {
