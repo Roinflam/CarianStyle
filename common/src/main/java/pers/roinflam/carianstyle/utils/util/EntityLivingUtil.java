@@ -4,9 +4,12 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import pers.roinflam.carianstyle.config.ConfigLoader;
 import pers.roinflam.carianstyle.enchantment.recollect.EnchantmentTimeReversal;
+import pers.roinflam.carianstyle.mixin.accessor.LivingEntityAccessor;
 import pers.roinflam.carianstyle.mixin.accessor.SynchedEntityDataAccessor;
 import pers.roinflam.carianstyle.source.NewDamageSource;
 import pers.roinflam.carianstyle.utils.ReflectionCache;
@@ -109,6 +112,18 @@ public class EntityLivingUtil {
         ReflectionCache.invokeUpdatingUsingItem(livingEntity);
     }
 
+    // 原版要等 hurt 收尾才记「被哪个玩家打过」。在一击的伤害事件里追加伤害或直接致死，怪会死在这之前，
+    // 掉落物照出、经验不掉，所以动手前先记上。100 是原版 hurt 给的时长。
+    // 受害者是玩家时不记：玩家死了本来就掉经验，记了反而让插件把这次死亡算成玩家击杀。
+    public static void creditKill(@Nonnull LivingEntity victim, @Nullable Entity attacker) {
+        if (!(attacker instanceof Player player) || victim instanceof Player) {
+            return;
+        }
+        LivingEntityAccessor accessor = (LivingEntityAccessor) victim;
+        accessor.carianstyle$setLastHurtByPlayer(player);
+        accessor.carianstyle$setLastHurtByPlayerTime(100);
+    }
+
     /**
      * 强制杀死实体
      * <p>
@@ -122,6 +137,7 @@ public class EntityLivingUtil {
      */
     public static void kill(@Nullable LivingEntity livingEntity, @Nonnull DamageSource damageSource) {
         if (livingEntity != null && livingEntity.isAlive()) {
+            creditKill(livingEntity, damageSource.getEntity());
             damageHealthDirectly(livingEntity, livingEntity.getHealth());
             if (livingEntity.getHealth() <= 0.0F) {
                 livingEntity.die(damageSource);
@@ -217,6 +233,7 @@ public class EntityLivingUtil {
         damageHealthDirectly(entity, damage);
 
         if (wasAlive && entity.getHealth() <= 0.0F) {
+            creditKill(entity, source.getEntity());
             entity.die(source);
         }
     }

@@ -2,6 +2,7 @@ package pers.roinflam.carianstyle.mixin.accessor;
 
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.gen.Invoker;
@@ -14,7 +15,8 @@ import org.spongepowered.asm.mixin.gen.Invoker;
  * （没有 refmap），名字写错在挂载时就报错，不会像反射那样悄悄失效。
  * 目标成员（1.20.1 {@code LivingEntity}）：
  * {@code private int noJumpDelay}、{@code protected int useItemRemaining}、
- * {@code private static final EntityDataAccessor<Float> DATA_HEALTH_ID}、{@code private void updatingUsingItem()}。
+ * {@code private static final EntityDataAccessor<Float> DATA_HEALTH_ID}、{@code private void updatingUsingItem()}、
+ * {@code protected Player lastHurtByPlayer}、{@code protected int lastHurtByPlayerTime}。
  * </p>
  */
 @Mixin(LivingEntity.class)
@@ -39,4 +41,10 @@ public interface LivingEntityAccessor {
 
     @Invoker("updatingUsingItem")
     void carianstyle$updatingUsingItem();
+
+    @Accessor("lastHurtByPlayer")
+    void carianstyle$setLastHurtByPlayer(Player player);
+
+    @Accessor("lastHurtByPlayerTime")
+    void carianstyle$setLastHurtByPlayerTime(int ticks);
 }
