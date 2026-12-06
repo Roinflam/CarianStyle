@@ -19,6 +19,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * 自带事件总线的实现。正式代码只用 {@link CarianBus} 上的那一个实例，单测各自 new。
@@ -368,6 +369,37 @@ public final class CarianEventBus {
     public void postPhase(Event event, EventPriority priority, Snapshot snapshot) {
         Listener[] ls = snapshot.table[priority.ordinal()];
         if (ls.length != 0) {
+            dispatch(ls, event, event instanceof ICancellableEvent cc ? cc : null);
+        }
+    }
+
+    /** 只有一档有监听时返回那一档的序号；没有监听返回 {@link #NO_PHASE}，不止一档返回 {@link #MANY_PHASES}。 */
+    public int onlyPhase(Class<? extends Event> eventClass) {
+        Listener[][] t = table(eventClass);
+        if (t == EMPTY) {
+            return NO_PHASE;
+        }
+        int only = NO_PHASE;
+        for (int i = 0; i < t.length; i++) {
+            if (t[i].length != 0) {
+                if (only != NO_PHASE) {
+                    return MANY_PHASES;
+                }
+                only = i;
+            }
+        }
+        return only;
+    }
+
+    public static final int NO_PHASE = -1;
+    public static final int MANY_PHASES = -2;
+
+    /** 按此刻的监听表分发一档；这一档没有监听就不调 {@code wrap}。 */
+    public <P> void postPhase(Class<? extends Event> eventClass, EventPriority priority, P source,
+                              Function<P, ? extends Event> wrap) {
+        Listener[] ls = table(eventClass)[priority.ordinal()];
+        if (ls.length != 0) {
+            Event event = wrap.apply(source);
             dispatch(ls, event, event instanceof ICancellableEvent cc ? cc : null);
         }
     }

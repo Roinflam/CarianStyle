@@ -227,6 +227,8 @@ class PhasedForwarderTest {
     void wrapperTableIsByIdentity() {
         CarianEventBus mod = new CarianEventBus();
         mod.on(HealEvent.class, EventPriority.HIGHEST, false, e -> { });
+        // 只有一档有监听时不进表，再挂一档才走表
+        mod.on(HealEvent.class, EventPriority.LOW, false, e -> { });
         PhasedForwarder<PlatformHeal, Wrapped> f = new PhasedForwarder<>(mod, Wrapped.class, Wrapped::new);
         EqualPlatformHeal a = new EqualPlatformHeal();
         EqualPlatformHeal b = new EqualPlatformHeal();
@@ -256,6 +258,8 @@ class PhasedForwarderTest {
         mod.on(HealEvent.class, EventPriority.NORMAL, false, e -> {
             throw new IllegalStateException("boom");
         });
+        // 只有一档有监听时不进表，再挂一档才走表
+        mod.on(HealEvent.class, EventPriority.LOW, false, e -> { });
         CarianEventBus platform = new CarianEventBus();
         PhasedForwarder<PlatformHeal, Wrapped> f = bridge(platform, mod);
         WeakReference<PlatformHeal> probe = postAndForget(platform);
@@ -346,6 +350,155 @@ class PhasedForwarderTest {
         assertEquals(0, mismatch.get());
         assertEquals(0, wrongAmount.get());
         assertEquals(threads * per, lowest.get());
+        assertEquals(0, f.liveSize());
+    }
+
+    // ---------- 监听全在同一档 ----------
+
+    @Test
+    void singlePhaseBuildsOneWrapperWithoutTable() {
+        CarianEventBus mod = new CarianEventBus();
+        List<Object> seen = new ArrayList<>();
+        mod.on(HealEvent.class, EventPriority.NORMAL, false, e -> {
+            seen.add(e);
+            LOG.add("mod.NORMAL amount=" + e.getAmount());
+        });
+        mod.on(HealEvent.class, EventPriority.NORMAL, false, e -> {
+            seen.add(e);
+            e.setAmount(e.getAmount() * 2);
+        });
+        CarianEventBus platform = new CarianEventBus();
+        AtomicInteger made = new AtomicInteger();
+        PhasedForwarder<PlatformHeal, Wrapped> f = new PhasedForwarder<>(mod, Wrapped.class, p -> {
+            made.incrementAndGet();
+            return new Wrapped(p);
+        });
+        for (EventPriority p : EventPriority.values()) {
+            platform.on(PlatformHeal.class, p, true, e -> f.phase(e, p));
+        }
+        platform.register(OtherMod.class);
+        PlatformHeal pe = new PlatformHeal(3);
+        platform.post(pe);
+        assertEquals(List.of("other.HIGH amount=3.0", "mod.NORMAL amount=4.0", "other.LOW amount=8.0"), LOG);
+        assertEquals(1, made.get());
+        assertSame(seen.get(0), seen.get(1));
+        assertEquals(0, f.liveSize());
+    }
+
+    @Test
+    void singlePhaseRespectsOtherModCancel() {
+        CarianEventBus mod = new CarianEventBus();
+        mod.on(HealEvent.class, EventPriority.LOW, false, e -> LOG.add("mod.LOW"));
+        mod.on(HealEvent.class, EventPriority.LOW, true, e -> LOG.add("mod.LOW(rc) canceled=" + e.isCanceled()));
+        CarianEventBus platform = new CarianEventBus();
+        bridge(platform, mod);
+        platform.register(OtherCanceler.class);
+        platform.post(new PlatformHeal(1));
+        assertEquals(List.of("other.NORMAL cancel", "mod.LOW(rc) canceled=true"), LOG);
+    }
+
+    @Test
+    void singlePhaseReentrantPost() {
+        CarianEventBus mod = new CarianEventBus();
+        CarianEventBus platform = new CarianEventBus();
+        List<Object> seen = new ArrayList<>();
+        AtomicInteger depth = new AtomicInteger();
+        mod.on(HealEvent.class, EventPriority.NORMAL, false, e -> {
+            seen.add(e);
+            if (depth.getAndIncrement() == 0) {
+                platform.post(((Wrapped) e).e.get());
+            }
+        });
+        PhasedForwarder<PlatformHeal, Wrapped> f = bridge(platform, mod);
+        platform.post(new PlatformHeal(1));
+        assertEquals(2, seen.size());
+        assertNotSame(seen.get(0), seen.get(1));
+        assertEquals(0, f.liveSize());
+    }
+
+    @Test
+    void highestOnlyBuildsOneWrapperWithoutTable() {
+        CarianEventBus mod = new CarianEventBus();
+        List<Object> seen = new ArrayList<>();
+        mod.on(HealEvent.class, EventPriority.HIGHEST, false, e -> {
+            seen.add(e);
+            LOG.add("mod.HIGHEST amount=" + e.getAmount());
+            e.setAmount(e.getAmount() * 2);
+        });
+        mod.on(HealEvent.class, EventPriority.HIGHEST, false, seen::add);
+        CarianEventBus platform = new CarianEventBus();
+        AtomicInteger made = new AtomicInteger();
+        PhasedForwarder<PlatformHeal, Wrapped> f = new PhasedForwarder<>(mod, Wrapped.class, p -> {
+            made.incrementAndGet();
+            assertEquals(0, LOG.size(), "包装在最高档建，别的模组的监听都还没跑");
+            return new Wrapped(p);
+        });
+        for (EventPriority p : EventPriority.values()) {
+            platform.on(PlatformHeal.class, p, true, e -> {
+                f.phase(e, p);
+                assertEquals(0, f.liveSize(), "任何一档之后表里都没有东西");
+            });
+        }
+        platform.register(OtherMod.class);
+        PlatformHeal pe = new PlatformHeal(3);
+        platform.post(pe);
+        assertEquals(List.of("mod.HIGHEST amount=3.0", "other.HIGH amount=6.0", "other.LOW amount=7.0"), LOG);
+        assertEquals(1, made.get());
+        assertSame(seen.get(0), seen.get(1));
+    }
+
+    @Test
+    void highestOnlyCancelStopsOtherMods() {
+        CarianEventBus mod = new CarianEventBus();
+        mod.on(HealEvent.class, EventPriority.HIGHEST, false, e -> e.setCanceled(true));
+        mod.on(HealEvent.class, EventPriority.HIGHEST, false, e -> LOG.add("mod.HIGHEST 取消后不该到"));
+        mod.on(HealEvent.class, EventPriority.HIGHEST, true, e -> LOG.add("mod.HIGHEST(rc) canceled=" + e.isCanceled()));
+        CarianEventBus platform = new CarianEventBus();
+        PhasedForwarder<PlatformHeal, Wrapped> f = bridge(platform, mod);
+        platform.register(OtherMod.class);
+        PlatformHeal pe = new PlatformHeal(1);
+        platform.post(pe);
+        assertTrue(pe.isCanceled());
+        assertEquals(List.of("mod.HIGHEST(rc) canceled=true"), LOG);
+        assertEquals(0, f.liveSize());
+    }
+
+    @Test
+    void highestOnlyReentrantPost() {
+        CarianEventBus mod = new CarianEventBus();
+        CarianEventBus platform = new CarianEventBus();
+        List<Object> seen = new ArrayList<>();
+        AtomicInteger depth = new AtomicInteger();
+        mod.on(HealEvent.class, EventPriority.HIGHEST, false, e -> {
+            seen.add(e);
+            if (depth.getAndIncrement() == 0) {
+                platform.post(((Wrapped) e).e.get());
+            }
+        });
+        PhasedForwarder<PlatformHeal, Wrapped> f = bridge(platform, mod);
+        platform.post(new PlatformHeal(1));
+        assertEquals(2, seen.size());
+        assertNotSame(seen.get(0), seen.get(1));
+        assertEquals(0, f.liveSize());
+    }
+
+    @Test
+    void becomingMultiPhaseUsesTableFromNextEvent() {
+        CarianEventBus mod = new CarianEventBus();
+        List<CarianEventBus.Handle> added = new ArrayList<>();
+        mod.on(HealEvent.class, EventPriority.NORMAL, false, e -> {
+            LOG.add("normal");
+            if (added.isEmpty()) {
+                added.add(mod.on(HealEvent.class, EventPriority.HIGH, false, x -> LOG.add("high")));
+            }
+        });
+        CarianEventBus platform = new CarianEventBus();
+        PhasedForwarder<PlatformHeal, Wrapped> f = bridge(platform, mod);
+        platform.post(new PlatformHeal(1));
+        assertEquals(List.of("normal"), LOG);
+        LOG.clear();
+        platform.post(new PlatformHeal(1));
+        assertEquals(List.of("high", "normal"), LOG);
         assertEquals(0, f.liveSize());
     }
 
