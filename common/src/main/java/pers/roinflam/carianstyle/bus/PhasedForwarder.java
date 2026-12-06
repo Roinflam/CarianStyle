@@ -21,8 +21,8 @@ import java.util.function.Function;
  * </ul>
  * <p>
  * 最高档新建包装对象，同时取一份本模组总线的监听表快照，五档都按这份分发：分发途中登记 / 注销的监听
- * 从下一次事件才生效（平台总线也是整次分发用同一份表）。最高档时没有任何监听，或者监听全在后面同一档，
- * 就不进表：后面几档各按此刻的表分发，空档不建包装，平台事件照常往下走。
+ * 从下一次事件才生效（平台总线也是整次分发用同一份表）。最高档时没有任何监听，或者监听全在同一档，
+ * 就不进表：各档按此刻的表分发，空档不建包装，平台事件照常往下走。
  * </p>
  * <p>
  * 同一个平台事件对象在自己的分发里被再发一次（重入）时，每次最高档压一帧、最低档弹一帧，
@@ -54,10 +54,17 @@ public final class PhasedForwarder<P, W extends Event> {
     public void phase(P platformEvent, EventPriority priority) {
         if (priority == EventPriority.HIGHEST) {
             Frame<W> outer = frames.get() == 0 ? null : live.get(platformEvent);
-            // 监听全在最高档之后的同一档（tick 类事件都是 NORMAL）：只建一个包装，用不着跨档对上同一个对象，
-            // 不进表、不建帧，到那一档直接分发（见下面没有帧的那条路）
-            if (outer == null && bus.onlyPhase(wrapperType) > EventPriority.HIGHEST.ordinal()) {
-                return;
+            // 监听全在同一档（tick 类事件都是 NORMAL，换目标、击退只有最高档）：只建一个包装，用不着跨档对上同一个对象，
+            // 不进表、不建帧，到那一档直接分发（见下面没有帧的那条路）。这类事件每个生物每 tick 都可能来一次，进表太贵
+            if (outer == null) {
+                int only = bus.onlyPhase(wrapperType);
+                if (only > EventPriority.HIGHEST.ordinal()) {
+                    return;
+                }
+                if (only == EventPriority.HIGHEST.ordinal()) {
+                    bus.postPhase(wrapperType, priority, platformEvent, wrap);
+                    return;
+                }
             }
             CarianEventBus.Snapshot snap = bus.snapshot(wrapperType);
             if (snap.isEmpty() && outer == null) {
@@ -74,7 +81,7 @@ public final class PhasedForwarder<P, W extends Event> {
         }
         Frame<W> f = frames.get() == 0 ? null : live.get(platformEvent);
         if (f == null) {
-            // 没有帧：最高档时监听全在后面某一档，或者根本没有监听。按此刻的表分发这一档，空档不建包装。
+            // 没有帧：最高档时监听全在某一档，或者根本没有监听。按此刻的表分发这一档，空档不建包装。
             // 和帧那条路差在分发途中改了监听表时：新挂的这次就可能收到，各档也可能各拿一个包装
             bus.postPhase(wrapperType, priority, platformEvent, wrap);
             return;
