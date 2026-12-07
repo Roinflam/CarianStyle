@@ -16,7 +16,10 @@ import pers.roinflam.carianstyle.init.CarianStylePotion;
 import pers.roinflam.carianstyle.source.NewDamageSource;
 
 import javax.annotation.Nonnull;
+import java.util.Collections;
+import java.util.Map;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 
 /**
@@ -168,6 +171,9 @@ public class MobEffectIncision extends IconBase {
      */
     private static final float LETHAL_DAMAGE_MULTIPLIER = 10.0f;
 
+    // 致命一击没打死的，记下一次可以再试的游戏刻
+    private static final Map<LivingEntity, Long> LETHAL_RETRY_AT = Collections.synchronizedMap(new WeakHashMap<>());
+
     public MobEffectIncision(boolean isBadEffectIn, int liquidColorIn) {
         super(isBadEffectIn ? MobEffectCategory.HARMFUL : MobEffectCategory.BENEFICIAL, liquidColorIn);
 
@@ -282,10 +288,25 @@ public class MobEffectIncision extends IconBase {
             } else {
                 // v3.1 致死路径：改走原版伤害管线，不再用 EntityLivingUtil.kill 强制处决。
                 // 原实现会绕过 hurt()，导致不死图腾与各类免死机制全部失效。
+                // 有免死手段的人这一下死不了，每刻重来就是每刻走一遍完整的受伤事件链，所以没打死就隔几刻再试
+                int retryInterval = ConfigLoader.incisionLethalRetryInterval;
+                long now = entityLivingBaseIn.level().getGameTime();
+                if (retryInterval > 1) {
+                    Long retryAt = LETHAL_RETRY_AT.get(entityLivingBaseIn);
+                    // 上界防游戏时间被改小、间隔被调小后一直不试
+                    if (retryAt != null && now < retryAt && retryAt - now <= retryInterval) {
+                        return;
+                    }
+                }
                 entityLivingBaseIn.hurt(
                         NewDamageSource.hemorrhage(entityLivingBaseIn.level()),
                         entityLivingBaseIn.getMaxHealth() * LETHAL_DAMAGE_MULTIPLIER
                 );
+                if (retryInterval > 1 && entityLivingBaseIn.isAlive()) {
+                    LETHAL_RETRY_AT.put(entityLivingBaseIn, now + retryInterval);
+                } else {
+                    LETHAL_RETRY_AT.remove(entityLivingBaseIn);
+                }
                 return;
             }
         }

@@ -131,6 +131,7 @@ public final class ConfigLoader {
         public final ForgeConfigSpec.IntValue goldenVowAttackerMaxLevel;
         public final ForgeConfigSpec.IntValue erdtreeProtectionMaxLevel;
         public final ForgeConfigSpec.IntValue incisionMaxLevel;
+        public final ForgeConfigSpec.IntValue incisionLethalRetryInterval;
 
         /**
          * 构造配置
@@ -485,6 +486,17 @@ public final class ConfigLoader {
                     .defineInRange("incisionMaxLevel", 0, 0, 255);
 
             builder.pop();
+
+            builder.push("incision");
+
+            incisionLethalRetryInterval = builder
+                    .comment("Incision: when its health drain reaches zero and the target survives the lethal hit, wait this many ticks before the next lethal hit. 1 = every tick.")
+                    .comment("切腹：生命流尽时的致命一击未能致死的，间隔多少刻再结算下一次。填 1 为每刻结算。")
+                    .comment("Default: 10")
+                    .comment("默认值：10")
+                    .defineInRange("lethalRetryInterval", 10, 1, 200);
+
+            builder.pop();
         }
     }
 
@@ -606,6 +618,7 @@ public final class ConfigLoader {
     public static int goldenVowAttackerMaxLevel = 0;
     public static int erdtreeProtectionMaxLevel = 0;
     public static int incisionMaxLevel = 0;
+    public static int incisionLethalRetryInterval = 10;
 
     /**
      * 效果等级（amplifier + 1）按上限截断，cap 为 0 时原样返回
@@ -663,6 +676,7 @@ public final class ConfigLoader {
         goldenVowAttackerMaxLevel = COMMON.goldenVowAttackerMaxLevel.get();
         erdtreeProtectionMaxLevel = COMMON.erdtreeProtectionMaxLevel.get();
         incisionMaxLevel = COMMON.incisionMaxLevel.get();
+        incisionLethalRetryInterval = COMMON.incisionLethalRetryInterval.get();
 
         // 静态字段全部换完再递增版本号：isDisabled() 读到新版本号时一定能看到新的 uninstallEnchantment
         BAKE_GENERATION.incrementAndGet();
