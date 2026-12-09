@@ -1,8 +1,3 @@
-//
-// Source code recreated from a .class file by IntelliJ IDEA
-// (powered by Fernflower decompiler)
-//
-
 package pers.roinflam.carianstyle.base.potion.icon;
 
 import javax.annotation.Nonnull;

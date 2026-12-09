@@ -5,7 +5,6 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.entity.LivingEntity;
 import pers.roinflam.carianstyle.event.client.RenderLivingEvent;
 
-/** {@link RenderLivingEvent.Post} 的字段型实现：Fabric 侧的发出点直接 new。 */
 public final class RenderLivingPostEventImpl extends RenderLivingEvent.Post<LivingEntity, Object> {
 
     private final LivingEntity entity;

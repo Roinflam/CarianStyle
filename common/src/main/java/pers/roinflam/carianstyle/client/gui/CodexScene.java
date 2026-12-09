@@ -15,17 +15,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * 书后面那幅湖夜画：night.png 按 1:1 界面像素贴，靠「月心那一列」和「湖岸线」对到卷首的月亮上；
- * 窗口比画大时，四边用画最外一圈像素拉伸补齐（天顶和湖底本来就是平的色，看不出接缝）。
- * 岸线上一层横移的薄雾，露在外面的十几颗亮星和几条湖面碎光明灭。
- */
+// 窗口比画大时四边用最外一圈像素拉伸补齐，天顶和湖底本来是平的色，看不出接缝
 public final class CodexScene {
 
     // night.png 的像素尺寸；scene.txt 里的岸线、月心列和星点坐标都是在这张图上量的，换图要一起改
     public static final int W = 1400;
     public static final int H = 1000;
-    // 星点按 scene.txt 里的先后取，表里排在前面的先画
     private static final int MAX_STARS = 18;
     private static final int MAX_GLINTS = 8;
     private static final int MAX_EXTRA_STARS = 24;
@@ -133,7 +128,6 @@ public final class CodexScene {
             }
         }
 
-        // 岸线上的薄雾倒过来贴，比卷首里那层淡
         RenderSystem.setShaderColor(1f, 1f, 1f, 0.55f * alpha);
         int mist = mistOffset();
         for (int x = mist - 128; x < gw; x += 128) {
@@ -144,7 +138,6 @@ public final class CodexScene {
             g.fill(0, 0, gw, gh, UiTheme.withAlpha(NIGHT, night));
         }
 
-        // 播完后露在外面的取前 18 颗；书挡住的那些只在书还没照出来时额外画
         long t = UiTheme.now();
         int shown = 0;
         int extra = 0;
@@ -187,7 +180,7 @@ public final class CodexScene {
         }
     }
 
-    /** 薄雾每 240 毫秒挪 1 像素，128 一循环；卷首那层也用它，两层对得上 */
+    // 卷首那层薄雾也用它，两层才对得上
     public static int mistOffset() {
         return (int) ((UiTheme.now() / 240L) % 128L);
     }

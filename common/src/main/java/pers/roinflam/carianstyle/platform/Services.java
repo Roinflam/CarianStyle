@@ -5,22 +5,9 @@ import java.util.List;
 import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
 
-/**
- * 取平台实现的唯一入口。
- * <p>
- * 用 {@link ServiceLoader} 加接口自己的类加载器取：NeoForge（模组在模块层里）、Forge 1.20.1
- * （{@code TransformingClassLoader}）、Fabric（{@code KnotClassLoader}）上，接口和实现都由加载模组的那个类加载器载入，
- * 用它找一定找得到；线程上下文类加载器在不同线程上不一样（服务端线程、渲染线程、工作线程），不用它。
- * </p>
- * <p>
- * 每个接口第一次取时建实例并缓存，之后各线程拿到的是同一个对象。实现必须正好一个：一个都没有说明平台模块没登记
- * （或打包漏了 {@code META-INF/services}），多于一个说明两个平台的实现混进了同一个 jar，都直接抛异常，不猜。
- * </p>
- * <p>
- * {@link ClientPlatform} 只在客户端进程里给：它的实现类引用客户端类，专用服上一加载就出错，
- * 而且错误发生在第一次调用某个方法时，离真正的调用点很远。这里在取之前先判断进程，专用服上直接抛出说明清楚的异常。
- * </p>
- */
+// ServiceLoader 用接口自己的类加载器：各加载器上接口和实现都由加载模组的那个类加载器载入；线程上下文类加载器在服务端、渲染、工作线程上各不一样，不用。
+// 实现必须正好一个：没有是平台模块没登记或漏打了 META-INF/services，多个是两个平台的实现混进了同一个 jar，都直接抛异常。
+// ClientPlatform 取之前先判进程：实现类引用客户端类，专用服上的报错会出在离调用点很远的地方。
 public final class Services {
 
     private static volatile Platform platform;
@@ -70,9 +57,6 @@ public final class Services {
         return n;
     }
 
-    /**
-     * 客户端平台能力。专用服上调用会抛 {@link IllegalStateException}。
-     */
     public static ClientPlatform client() {
         ClientPlatform c = client;
         if (c == null) {
@@ -89,11 +73,7 @@ public final class Services {
         return c;
     }
 
-    /**
-     * 新取一次实现，不经缓存，只给本类和测试用。不公开：注册器这类有状态的实现，另建一个实例在上面声明的内容不会挂上总线。
-     *
-     * @throws IllegalStateException 没有实现、多于一个实现，或实现建不出来
-     */
+    // 不公开：注册器这类有状态的实现，另建一个实例，在上面声明的内容不会挂上总线
     static <T> T load(Class<T> type) {
         List<T> found = new ArrayList<>(1);
         try {

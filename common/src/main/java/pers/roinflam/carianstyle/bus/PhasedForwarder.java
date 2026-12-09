@@ -7,41 +7,17 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
-/**
- * NeoForge / Forge 转发层的公共部分：平台事件的每一档各调一次 {@link #phase}，把平台事件包成本模组的事件、
- * 只分发这一档。一个平台事件对象从最高档到最低档对应同一个包装对象——有的监听按事件对象身份缓存中间结果，
- * 五档里换了对象就对不上。
- * <p>
- * 包装对象表用弱键、按身份比较的并发表（Guava {@code MapMaker().weakKeys()}，弱键下按 {@code ==} 比较）：
- * </p>
- * <ul>
- *     <li>单人游戏里客户端线程和内置服务端线程会同时经过转发层，普通 {@code IdentityHashMap} 会偶发损坏。</li>
- *     <li>监听抛异常时平台总线不会再走到最低档，表项清不掉。靠弱键回收：平台事件没人引用之后表项自己消失，
- *     不会把实体、世界拴在表里。前提是包装对象只弱引用平台事件（见 {@link WeakEventRef}），否则值拴住键，弱键白设。</li>
- * </ul>
- * <p>
- * 最高档新建包装对象，同时取一份本模组总线的监听表快照，五档都按这份分发：分发途中登记 / 注销的监听
- * 从下一次事件才生效（平台总线也是整次分发用同一份表）。最高档时没有任何监听，或者监听全在同一档，
- * 就不进表：各档按此刻的表分发，空档不建包装，平台事件照常往下走。
- * </p>
- * <p>
- * 同一个平台事件对象在自己的分发里被再发一次（重入）时，每次最高档压一帧、最低档弹一帧，
- * 内层用自己的包装对象，弹完外层后几档接着用外层的。
- * </p>
- *
- * @param <P> 平台事件类型
- * @param <W> 包装后的本模组事件类型（具体的包装类）
- */
+// 一个平台事件从最高档到最低档对应同一个包装对象：有的监听按事件对象身份缓存中间结果，换了对象就对不上。
+// 包装表用弱键并发表：单人游戏里客户端线程和内置服务端线程会同时经过这里；监听抛异常时走不到最低档，表项靠弱键回收。
+// 包装对象只能弱引用平台事件（WeakEventRef），否则值拴住键，弱键白设。
+// 最高档取一份监听表快照，五档都按它分发，和平台总线整次分发用同一份表一致。
 public final class PhasedForwarder<P, W extends Event> {
 
     private final CarianEventBus bus;
     private final Class<W> wrapperType;
     private final Function<P, W> wrap;
     private final ConcurrentMap<P, Frame<W>> live = new MapMaker().weakKeys().makeMap();
-    /**
-     * 表里大约有几帧。为 0 时后面几档不用查包装表。
-     * 监听抛异常时最低档不会走到，帧靠弱键回收，这个数不会减回去，只是少了这条捷径，结果不受影响。
-     */
+    // 为 0 时后面几档不用查表。监听抛异常时这个数减不回去，只是少了这条捷径，结果不受影响
     private final AtomicInteger frames = new AtomicInteger();
 
     public PhasedForwarder(CarianEventBus bus, Class<W> wrapperType, Function<P, W> wrap) {
@@ -50,7 +26,6 @@ public final class PhasedForwarder<P, W extends Event> {
         this.wrap = Objects.requireNonNull(wrap, "wrap");
     }
 
-    /** 平台总线在 {@code priority} 这一档调到转发监听时调用。 */
     public void phase(P platformEvent, EventPriority priority) {
         if (priority == EventPriority.HIGHEST) {
             Frame<W> outer = frames.get() == 0 ? null : live.get(platformEvent);

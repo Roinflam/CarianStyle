@@ -8,10 +8,8 @@ import pers.roinflam.carianstyle.visual.toggle.VisualToggle;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-/**
- * 百科的界面主题。加一套主题 = 加一个枚举项 + 一套界面类，并在 {@link #create} 里接上。
- * <p>标签页序号三套通用：0 附魔百科、1 特效开关、2 其他附魔；传 -1 / null 表示沿用该界面自己记住的。</p>
- */
+// 加主题：加一个枚举项和一套界面类，在 create 里接上。
+// 标签页序号三套通用：0 附魔百科、1 特效开关、2 其他附魔；-1 / null 沿用该界面自己记住的。
 public enum CodexTheme {
     CARIAN("carian"),
     CLASSIC("classic");
@@ -79,12 +77,10 @@ public enum CodexTheme {
         Minecraft.getInstance().setScreen(create(skipIntro, tab, enchantId, foreignKey));
     }
 
-    /** 按键入口：按保存的主题打开，停在上次的标签页 */
     public static void openCurrent() {
         current().open(false, -1, null, null);
     }
 
-    /** 从一套界面切到另一套：记住选择，带着当前标签页和选中项直接换，不播开场 */
     public static void switchTo(@Nonnull CodexTheme target, int tab,
                                 @Nullable String enchantId, @Nullable String foreignKey) {
         if (target == current()) {

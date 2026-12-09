@@ -26,14 +26,6 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import javax.annotation.Nonnull;
 import java.util.Map;
 
-/**
- * 自定义火焰方块基类
- * <p>
- * v2.2修复：移除所有 System.out.println 调试输出
- * System.out.println 是同步IO操作，在服务端每次调用都会阻塞当前线程，
- * 加上字符串拼接的GC开销，对tick性能有负面影响
- * </p>
- */
 public abstract class FireBase extends BaseFireBlock {
 
     public static final BooleanProperty NORTH = BlockStateProperties.NORTH;
@@ -79,18 +71,12 @@ public abstract class FireBase extends BaseFireBlock {
         return DOWN_AABB;
     }
 
-    /**
-     * 指定渲染形状为模型渲染
-     */
     @Override
     @Nonnull
     public RenderShape getRenderShape(@Nonnull BlockState state) {
         return RenderShape.MODEL;
     }
 
-    /**
-     * 设置方块为半透明以支持火焰效果
-     */
     @Override
     public boolean propagatesSkylightDown(@Nonnull BlockState state, @Nonnull BlockGetter level, @Nonnull BlockPos pos) {
         return true;
@@ -101,13 +87,6 @@ public abstract class FireBase extends BaseFireBlock {
         return getStateWithConnections(context.getLevel(), context.getClickedPos());
     }
 
-    /**
-     * 根据相邻方块计算连接状态
-     *
-     * @param level 世界
-     * @param pos   方块位置
-     * @return 带连接信息的方块状态
-     */
     private BlockState getStateWithConnections(@Nonnull BlockGetter level, @Nonnull BlockPos pos) {
         BlockState state = this.defaultBlockState();
 
@@ -167,9 +146,6 @@ public abstract class FireBase extends BaseFireBlock {
         return false;
     }
 
-    /**
-     * 内部工具类，模拟 net.minecraft.Util.make 的功能
-     */
     private static class Util {
         public static <T> T make(T object, java.util.function.Consumer<T> consumer) {
             consumer.accept(object);

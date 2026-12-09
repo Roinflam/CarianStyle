@@ -27,18 +27,6 @@ import pers.roinflam.carianstyle.utils.util.DamageSourceUtil;
 import java.util.UUID;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 
-/**
- * 巨人火焰附魔
- * <p>
- * 着火时受击反弹50%伤害（火焰）
- * 减伤：伤害 × 血量比例 × 0.25
- * 免疫火焰伤害并转化为治疗（10tick冷却）
- * </p>
- * <p>v2.1：三个监听器入口接入怪物附魔触发开关</p>
- *
- * @author RoinFlam
- * @version 2.1
- */
 @AutoRegisterEnchantment(
         id = "giant_flame",
         category = pers.roinflam.carianstyle.annotation.EnchantmentCategory.RECOLLECT,
@@ -49,42 +37,22 @@ import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 @EventBusSubscriber
 public class EnchantmentGiantFlame extends EnchantmentBase {
 
-    // ==================== 可调数值（config/carianstyle/enchantment_values.json）====================
-    // 句柄存为 static final，读取时是一次字段访问，可安全用在伤害/tick 路径上。
-    // 修改数值后请自行同步修改语言文件中的 enchantment.carianstyle.giant_flame.desc，
-    //   否则玩家看到的描述会与实际效果不符。
+    // 改了这里的默认值要一起改语言文件里的 enchantment.carianstyle.giant_flame.desc，描述里的数是写死的
 
-    /** 本附魔在数值配置文件中的分组键 */
     private static final String VALUE_ID = "giant_flame";
 
-    /**
-     * 参与计算的等级上限
-     * <p>默认 10，允许范围 1 ~ 100。</p>
-     */
     private static final EnchantmentValues.Handle LEVEL_CAP =
             EnchantmentValues.define(VALUE_ID, "level_cap",
                     10, 1, 100);
 
-    /**
-     * 燃烧时反弹给攻击者的伤害比例
-     * <p>默认 0.5，允许范围 0.0 ~ 5.0。</p>
-     */
     private static final EnchantmentValues.Handle REFLECT_RATIO =
             EnchantmentValues.define(VALUE_ID, "reflect_ratio",
                     0.5D, 0.0D, 5.0D);
 
-    /**
-     * 按已损失生命比例提供的减伤系数
-     * <p>默认 0.25，允许范围 0.0 ~ 1.0。</p>
-     */
     private static final EnchantmentValues.Handle REDUCTION_RATIO =
             EnchantmentValues.define(VALUE_ID, "reduction_ratio",
                     0.25D, 0.0D, 1.0D);
 
-    /**
-     * 燃烧治疗的结算冷却（tick）
-     * <p>默认 10，允许范围 1 ~ 600。</p>
-     */
     private static final EnchantmentValues.Handle HEAL_COOLDOWN =
             EnchantmentValues.define(VALUE_ID, "heal_cooldown",
                     10, 1, 600);
@@ -129,7 +97,6 @@ public class EnchantmentGiantFlame extends EnchantmentBase {
 
         LivingEntity holder = evt.getEntity();
 
-        // v2.1：怪物附魔触发开关（受击者视角）
         if (EnchantmentEventHandler.shouldBlockMobTrigger(holder, false)) return;
 
         LivingEntity attacker = (LivingEntity) evt.getSource().getDirectEntity();
@@ -159,7 +126,6 @@ public class EnchantmentGiantFlame extends EnchantmentBase {
 
         LivingEntity holder = evt.getEntity();
 
-        // v2.1：怪物附魔触发开关（受击者视角）
         if (EnchantmentEventHandler.shouldBlockMobTrigger(holder, false)) return;
 
         int totalLevel = getTotalLevel(holder);
@@ -187,7 +153,6 @@ public class EnchantmentGiantFlame extends EnchantmentBase {
 
         LivingEntity holder = evt.getEntity();
 
-        // v2.1：怪物附魔触发开关（受击者视角，火免疫属于自保不属于濒死）
         if (EnchantmentEventHandler.shouldBlockMobTrigger(holder, false)) return;
 
         UUID uuid = holder.getUUID();

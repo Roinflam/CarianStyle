@@ -4,7 +4,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import pers.roinflam.carianstyle.event.LivingExperienceDropEvent;
 
-/** {@link LivingExperienceDropEvent} 的字段型实现：Fabric 侧的发出点和测试台直接 new。 */
 public final class LivingExperienceDropEventImpl extends LivingExperienceDropEvent {
 
     private final LivingEntity entity;

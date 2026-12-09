@@ -6,15 +6,10 @@ import net.minecraft.network.chat.Component;
 
 import javax.annotation.Nonnull;
 
-/**
- * 标题栏右侧的主题按钮和它弹出的列表：只管位置、开合和点击，画法留给各套界面自己。
- */
 public final class ThemeMenu {
     public static final int NONE = -2;
     public static final int CONSUMED = -1;
-    /** 按钮里名字右边的小三角 */
     public static final int ARROW_W = 5;
-    /** 列表里名字左边给「当前项」标记留的宽度 */
     public static final int MARK_W = 9;
 
     private final int[] button = new int[4];
@@ -24,13 +19,6 @@ public final class ThemeMenu {
     private int inset;
     private boolean open;
 
-    /**
-     * @param right   按钮右沿
-     * @param height  按钮高
-     * @param padX    按钮和列表左右的留白
-     * @param rowH    列表每行高
-     * @param inset   列表上下的留白
-     */
     public void layout(@Nonnull Font font, int right, int y, int height, int padX, int rowH, int inset,
                        int screenW, int screenH) {
         this.padX = padX;
@@ -73,7 +61,6 @@ public final class ThemeMenu {
         return panel[1] + inset + index * rowH;
     }
 
-    /** 名字的起点（标记在它左边 MARK_W 以内） */
     public int textX() {
         return panel[0] + padX + MARK_W;
     }
@@ -106,10 +93,7 @@ public final class ThemeMenu {
         return index < CodexTheme.values().length ? index : -1;
     }
 
-    /**
-     * 列表开着时独占点击：点中一项返回它的序号，点别处只收起。
-     * 列表没开时只认按钮，别处返回 {@link #NONE} 交给界面照常处理。
-     */
+    // 列表没开时按钮以外的点击返回 NONE，交给界面照常处理
     public int click(double mx, double my) {
         if (open) {
             int row = rowAt(mx, my);
@@ -128,7 +112,6 @@ public final class ThemeMenu {
         return CodexTheme.values()[index].title();
     }
 
-    /** 5×3 的小三角，x / y 是左上角 */
     public static void arrow(@Nonnull GuiGraphics g, int x, int y, boolean up, int color) {
         for (int i = 0; i < 3; i++) {
             int row = up ? 2 - i : i;
@@ -136,7 +119,6 @@ public final class ThemeMenu {
         }
     }
 
-    /** 5×5 的菱形，x / y 是左上角 */
     public static void diamond(@Nonnull GuiGraphics g, int x, int y, int color) {
         g.fill(x + 2, y, x + 3, y + 5, color);
         g.fill(x + 1, y + 1, x + 4, y + 4, color);

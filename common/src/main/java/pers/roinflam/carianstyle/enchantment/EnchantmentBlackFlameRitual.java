@@ -27,53 +27,26 @@ import pers.roinflam.carianstyle.tuning.EnchantmentValues;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 import pers.roinflam.carianstyle.event.PlayerTickEvent;
 
-/**
- * 黑焰仪式附魔
- * <p>v2.2：LivingHurt攻击者视角入口接入怪物附魔触发开关。
- * onPlayerTick 玩家专属，无需检查。</p>
- *
- * @version 2.2
- */
 @AutoRegisterEnchantment(id = "black_flame_ritual", category = pers.roinflam.carianstyle.annotation.EnchantmentCategory.GENERAL, rarity = EnchantmentRarity.VERY_RARE, type = EnchantType.ARMOR_CHEST, slots = {EnchantSlot.CHEST}, conflictsWith = {EnchantmentShelterOfFire.class, EnchantmentHealingByFire.class})
 @EventBusSubscriber
 public class EnchantmentBlackFlameRitual extends EnchantmentBase {
 
-    // ==================== 可调数值（config/carianstyle/enchantment_values.json）====================
-    // 句柄存为 static final，读取时是一次字段访问，可安全用在伤害/tick 路径上。
-    // 修改数值后请自行同步修改语言文件中的 enchantment.carianstyle.black_flame_ritual.desc，
-    //   否则玩家看到的描述会与实际效果不符。
+    // 改了这里的默认值要一起改语言文件里的 enchantment.carianstyle.black_flame_ritual.desc，描述里的数是写死的
 
-    /** 本附魔在数值配置文件中的分组键 */
     private static final String VALUE_ID = "black_flame_ritual";
 
-    /**
-     * 每个负面效果提供的伤害加成
-     * <p>默认 0.2，允许范围 0.0 ~ 5.0。</p>
-     */
     private static final EnchantmentValues.Handle HARMFUL_BONUS =
             EnchantmentValues.define(VALUE_ID, "harmful_bonus",
                     0.2D, 0.0D, 5.0D);
 
-    /**
-     * 每个正面效果提供的伤害加成
-     * <p>默认 0.1，允许范围 0.0 ~ 5.0。</p>
-     */
     private static final EnchantmentValues.Handle BENEFICIAL_BONUS =
             EnchantmentValues.define(VALUE_ID, "beneficial_bonus",
                     0.1D, 0.0D, 5.0D);
 
-    /**
-     * 自损结算间隔（tick）
-     * <p>默认 20，允许范围 1 ~ 600。</p>
-     */
     private static final EnchantmentValues.Handle TICK_INTERVAL =
             EnchantmentValues.define(VALUE_ID, "tick_interval",
                     20, 1, 600);
 
-    /**
-     * 每次自损后保留的生命比例（越小掉血越快）
-     * <p>默认 0.95，允许范围 0.5 ~ 1.0。</p>
-     */
     private static final EnchantmentValues.Handle HEALTH_RETAIN_RATIO =
             EnchantmentValues.define(VALUE_ID, "health_retain_ratio",
                     0.95D, 0.5D, 1.0D);
@@ -88,14 +61,12 @@ public class EnchantmentBlackFlameRitual extends EnchantmentBase {
         DamageSource damageSource = evt.getSource();
         if (!(damageSource.getEntity() instanceof LivingEntity attacker)) return;
 
-        // v2.2：怪物附魔触发开关（攻击者视角，根据自身效果数增伤）
         if (EnchantmentEventHandler.shouldBlockMobTrigger(attacker, false)) return;
 
         Enchantment blackFlameRitual = EnchantmentRegistry.getEnchantmentByClass(EnchantmentBlackFlameRitual.class);
         if (blackFlameRitual == null) return;
 
-        // v-cache：走中央装备缓存。原来还数主手，可本附魔只能上胸甲，主手有它只会是手里另拿了一件胸甲，
-        // 穿一件拿一件就叠两份；拿在手上的护甲不算（见 EnchantmentBase#worksIn），只数四个护甲槽
+        // 只数四个护甲槽：本附魔只能上胸甲，连主手一起数的话穿一件、手里再拿一件就叠两份
         int totalLevel = EnchantmentEventHandler.armorTotal(attacker, blackFlameRitual);
         if (totalLevel <= 0) return;
 
@@ -109,9 +80,6 @@ public class EnchantmentBlackFlameRitual extends EnchantmentBase {
         evt.setAmount(evt.getAmount() * damageMultiplier);
     }
 
-    /**
-     * 持续燃烧自损（PlayerTickEvent 玩家专属，无需开关检查）
-     */
     @SubscribeEvent
     public static void onPlayerTick(@NotNull PlayerTickEvent.Pre evt) {
         if (evt.getEntity().level().isClientSide) return;
@@ -119,7 +87,6 @@ public class EnchantmentBlackFlameRitual extends EnchantmentBase {
         Player holder = evt.getEntity();
         Enchantment blackFlameRitual = EnchantmentRegistry.getEnchantmentByClass(EnchantmentBlackFlameRitual.class);
         if (blackFlameRitual == null) return;
-        // v-cache：走中央装备缓存
         int totalLevel = EnchantmentEventHandler.armorTotal(holder, blackFlameRitual);
         if (totalLevel <= 0) return;
         boolean hasPotion = false;

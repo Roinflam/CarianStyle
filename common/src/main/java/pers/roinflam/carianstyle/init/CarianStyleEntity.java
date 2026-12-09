@@ -8,17 +8,8 @@ import pers.roinflam.carianstyle.entity.projectile.EntityGlintblades;
 
 import java.util.function.Supplier;
 
-/**
- * 模组实体注册类
- * <p>
- * 使用 DeferredRegister 方式注册所有自定义实体
- * </p>
- */
 public class CarianStyleEntity {
 
-    /**
-     * 魔法辉剑实体类型
-     */
     public static final Supplier<EntityType<EntityGlintblades>> GLINTBLADES =
             CarianContent.register(Registries.ENTITY_TYPE, "glintblades", () ->
                     EntityType.Builder.<EntityGlintblades>of(

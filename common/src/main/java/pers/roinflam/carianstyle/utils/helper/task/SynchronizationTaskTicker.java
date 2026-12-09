@@ -6,12 +6,7 @@ import pers.roinflam.carianstyle.event.ServerTickEvent;
 
 import javax.annotation.Nonnull;
 
-/**
- * {@link SynchronizationTask} 的服务器 tick 监听。
- * <p>
- * 同档的先后按类名排：本类要排在 {@code DamageOverTimeManager} 之后，和原来监听写在 {@code SynchronizationTask} 里时的位置一样，改名别挪出这个包。
- * </p>
- */
+// 同一档的监听按类名排先后，本类要排在 DamageOverTimeManager 之后，改名时别挪出这个包
 @EventBusSubscriber
 public final class SynchronizationTaskTicker {
 

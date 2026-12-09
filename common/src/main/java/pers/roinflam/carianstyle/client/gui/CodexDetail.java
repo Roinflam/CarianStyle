@@ -27,19 +27,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/**
- * 百科右页：单个附魔的详情。上面是透明的卷首（{@link DetailHead}），下面从卷首下沿往下铺玻璃画正文，
- * 两者一起滚。
- * <p>
- * 内容高度不固定，滚动条要的总高取上一帧画完时累加出来的值；两帧之间内容不变，看不出差别，
- * 也省掉先量一遍再画一遍。冲突小牌和等级牌的点击区域都在画的时候记下，点击时直接查表，
- * 不会出现画的位置和点的位置对不上。
- * </p>
- */
+// 滚动条的总高取上一帧画完时累加的值，两帧之间内容不变，省掉先量一遍再画一遍。
+// 冲突小牌和等级牌的点击区域在画的时候记下，点击时直接查表，画的和点的位置不会对不上。
 public final class CodexDetail {
 
     private static final int SCROLLBAR = 7;
-    /** 视口右边让出滚动条 7 像素 + 中间 1 像素缝 */
     private static final int SCROLL_COLUMN = SCROLLBAR + 1;
     private static final int WHEEL_STEP = 25;
     private static final int BULLET_INDENT = 10;
@@ -57,12 +49,8 @@ public final class CodexDetail {
 
     private final List<HitBox> conflictHits = new ArrayList<>();
 
-    /**
-     * 描述看哪一级，跨附魔保持。首次打开落在最高级（多数人想知道练满了什么样），
-     * 但看公式的人（平衡数值的服主、写攻略的）选了公式之后，翻十个附魔也不该点十次。
-     * 收拢只在读取时做（{@link #clampViewLevel}），字段本身一直存玩家的原始选择：
-     * 早先在 setMeta 里收拢，先看一个最高 III 级的附魔，之后再看最高 V 级的也只显示到 III。
-     */
+    // 跨附魔保持：选了公式档的人翻十个附魔不该点十次。字段存玩家的原始选择，收拢只在 clampViewLevel 里做，
+    // 不然看过一个最高 III 级的，之后再看最高 V 级的也只显示到 III。
     private static int viewLevel = Integer.MAX_VALUE;
 
     private static int clampViewLevel(@Nonnull EnchantmentMeta meta) {
@@ -178,10 +166,7 @@ public final class CodexDetail {
         UiTheme.scrollbar(g, x + width - SCROLLBAR, y, height, contentHeight, scroll, barHot);
     }
 
-    /**
-     * 描述：按标点结构逐行排好，断行由 DescriptionText 自己做（原版换行器对中文按宽度硬切，
-     * 会把「180秒」劈成「18」「0秒」）。每条效果的首行前面一颗星。
-     */
+    // 断行由 DescriptionText 自己做：原版换行器对中文按宽度硬切，会把「180秒」劈成「18」「0秒」
     private int renderDescription(@Nonnull GuiGraphics g, @Nonnull Font font, int left, int cursorY, int innerWidth) {
         int level = clampViewLevel(meta);
         String key = meta.getId() + '#' + level + '#' + innerWidth;
@@ -209,7 +194,6 @@ public final class CodexDetail {
         return cursorY;
     }
 
-    /** 切等级时数值那几个字从白色退回本色，底下垫一层青光跟着淡掉 */
     @Nonnull
     private static FormattedCharSequence litLine(@Nonnull GuiGraphics g, @Nonnull Font font,
                                                  @Nonnull FormattedCharSequence seq, int x, int y, float p) {
@@ -267,10 +251,7 @@ public final class CodexDetail {
                 left, cursorY + DetailSections.SECTION_GAP, innerWidth);
     }
 
-    /**
-     * 获取方式：全部现读配置。宝藏与否、能不能找村民换、是不是被禁用，都能被服务器配置改掉，
-     * 同一个附魔在两台服务器上的获取途径可能完全不同，写死一句「可从附魔台获得」就会出错。
-     */
+    // 全部现读配置：宝藏与否、能不能找村民换、是否禁用都能被服务器配置改掉，写死一句就会出错
     private int renderAcquisition(@Nonnull GuiGraphics g, @Nonnull Font font, int left, int cursorY, int innerWidth) {
         cursorY = DetailSections.section(g, font, Component.translatable("carianstyle.codex.section.acquisition"),
                 left, cursorY, innerWidth);
@@ -426,8 +407,6 @@ public final class CodexDetail {
             }
         }
 
-        // 原版和别的模组的附魔收在「其他附魔」页，同样能点；按所属模组排（原版在前），
-        // 不排就是注册表遍历顺序，对玩家毫无意义
         List<Enchantment> sortedForeign = new ArrayList<>(foreign);
         sortedForeign.sort((a, b) -> {
             ResourceLocation ka = BuiltInRegistries.ENCHANTMENT.getKey(a);
@@ -499,7 +478,6 @@ public final class CodexDetail {
             int valueColor = overridden ? UiTheme.WARN : UiTheme.MOON;
             UiTheme.trimmed(g, font, valueName(handle), left, cursorY + 3, innerWidth - valueW - 8, UiTheme.TEXT);
             g.drawString(font, value, left + innerWidth - valueW, cursorY + 3, valueColor, false);
-            // 默认值和范围；改过的一起标出来，好看出改了多少
             String detail = Component.translatable("carianstyle.codex.values.detail",
                     format(handle, handle.getDefaultValue()),
                     format(handle, handle.getMin()) + " ~ " + format(handle, handle.getMax())).getString();

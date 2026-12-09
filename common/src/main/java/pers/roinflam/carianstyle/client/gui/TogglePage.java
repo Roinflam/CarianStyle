@@ -12,9 +12,6 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 特效开关页：五组按行数分到左右两页，各页自己滚；每项是银框里嵌一粒辉石。
- */
 final class TogglePage {
 
     private static final int ROW = 25;
@@ -93,7 +90,6 @@ final class TogglePage {
         clamp(right);
     }
 
-    /** 两页里较高那页的内容高度（不含书页内边距） */
     int contentNeed() {
         return Math.max(height(left), height(right));
     }
@@ -171,7 +167,6 @@ final class TogglePage {
         side.hits.add(new Object[]{onX, y + 3, onW, 14, category, Boolean.TRUE});
         side.hits.add(new Object[]{offX, y + 3, offW, 14, category, Boolean.FALSE});
 
-        // 组名放不下时先让出星座的位置，还放不下再截断
         String name = category.getDisplayName().getString();
         int nameX = x + 40;
         if (font.width(name) > onX - 6 - nameX) {
@@ -247,7 +242,6 @@ final class TogglePage {
         String name = type.getDisplayName().getString();
         int descW = textW;
         if (type.isInformational() && !on) {
-            // 警告和名字同一行放得下就放名字右边；放不下挪到描述那行右端，描述让位，挤到不足 30 就不画描述
             String warn = Component.translatable("carianstyle.codex.effects.info_warning").getString();
             int warnW = font.width(warn);
             if (font.width(name) + 6 + warnW <= textW) {
@@ -294,7 +288,6 @@ final class TogglePage {
                 wax.put(type, new long[]{t, on ? 1L : 0L});
             } else if (target instanceof VisualEffectType.Category category) {
                 boolean on = Boolean.TRUE.equals(hit[5]);
-                // 全开 / 全关：变了的那几项依次错开 35 毫秒嵌入
                 int n = 0;
                 for (VisualEffectType type : VisualEffectType.values()) {
                     if (type.getCategory() == category && VisualToggle.isEnabled(type) != on) {

@@ -20,33 +20,10 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 
-/**
- * 用 ASM 扫编译输出、生成类清单（格式见 {@link ScanIndex}）。
- * <p>
- * 构建时由 Gradle 任务 {@code generateScanIndex} 调 {@link #main}；开发环境第一次读清单时也用同一份代码重扫一遍比对，
- * 两处判定规则不会分叉。只读类级注解和方法签名（{@code SKIP_CODE}），不加载类、不跑静态块。
- * </p>
- * <p>
- * 注解按描述符认，不引用注解类本身：订阅注解所在的总线包和这里可以各自演进，注解挪包时改这里的常量。
- * 订阅注解的 {@code side} 只认枚举常量名 {@code BOTH} / {@code CLIENT}，不写就是 {@code BOTH}。
- * </p>
- * <p>
- * 扫的时候顺带查两端都登记的订阅类的方法签名（参数、返回值）。总线登记时反射取全部声明的方法，签名里的类型都会被解析，
- * Fabric 专用服上没有客户端类，解析到就 {@code NoClassDefFoundError}：
- * </p>
- * <ul>
- *   <li>出现 {@code event.client} 包下的事件：构建失败。这些事件是模组自己的客户端事件；</li>
- *   <li>出现原版客户端类（{@code net.minecraft.client}、{@code com.mojang.blaze3d}）：同样构建失败。</li>
- * </ul>
- * <p>
- * {@link Result#warnings()} 目前没有会产生警告的检查，留着给以后只提示、不拦构建的项。
- * </p>
- * <p>
- * 覆盖范围只到「订阅类自己声明的方法的参数、返回值描述符」，下面几处会在专用服上同样出错、但这里查不到，
- * 写两端订阅类时自己注意：父类和接口上声明的方法（总线登记会逐级反射）、方法 {@code throws} 里的异常类型、
- * 静态块和方法体（第一次分发时初始化、校验）。字段不查：总线登记不碰它们。
- * </p>
- */
+// 构建时和开发环境自检用同一份扫描代码，判定规则不会分叉；只读类级注解和方法签名，不加载类、不跑静态块。
+// 注解按描述符认，不引用注解类本身，注解挪包时改这里的常量。
+// 两端订阅类的方法签名里出现模组的客户端事件或原版客户端类就让构建失败：总线登记反射取全部方法，Fabric 专用服上解析到就 NoClassDefFoundError。
+// 查不到的有父类和接口上的方法、throws 里的异常类型、静态块和方法体，写两端订阅类时自己注意。
 public final class ScanIndexScanner {
 
     static final String AUTO_REGISTER_ENCHANTMENT = "Lpers/roinflam/carianstyle/annotation/AutoRegisterEnchantment;";
@@ -55,18 +32,12 @@ public final class ScanIndexScanner {
     static final String CLIENT_EVENT_PREFIX = "pers/roinflam/carianstyle/event/client/";
     static final String[] CLIENT_TYPE_PREFIXES = {"net/minecraft/client/", "com/mojang/blaze3d/"};
 
-    /** 扫描结果，两张表都已按类名排序 */
     public record Result(List<String> enchantments, List<ScanIndex.Subscriber> subscribers, List<String> warnings) {
     }
 
     private ScanIndexScanner() {
     }
 
-    /**
-     * 扫若干个根目录下的全部 {@code .class}（同一个类在几个根里都有只算一次）。
-     *
-     * @throws IllegalStateException 发现上面说的违规写法，或注解的 {@code side} 写了认不出的值
-     */
     public static Result scan(Collection<Path> roots) throws IOException {
         Map<String, String> enchantments = new TreeMap<>();
         Map<String, ScanIndex.Subscriber> subscribers = new TreeMap<>();
@@ -120,7 +91,6 @@ public final class ScanIndexScanner {
         return new Result(List.copyOf(enchantments.keySet()), List.copyOf(subscribers.values()), List.copyOf(warnings));
     }
 
-    /** 把扫描结果写成两个清单文件，放到 {@code outDir/META-INF/carianstyle/} 下。 */
     public static void write(Result result, Path outDir) throws IOException {
         Path dir = outDir.resolve(ScanIndex.DIR);
         Files.createDirectories(dir);
@@ -151,8 +121,6 @@ public final class ScanIndexScanner {
             System.out.println("警告：" + warning);
         }
     }
-
-    // ==================== 读一个类 ====================
 
     private static final class ClassInfo {
         String name;

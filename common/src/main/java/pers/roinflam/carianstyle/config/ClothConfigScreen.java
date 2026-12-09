@@ -10,44 +10,19 @@ import pers.roinflam.carianstyle.base.enchantment.LevelDecay;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 卡利亚式附魔 Cloth Config 配置界面
- * Carian Style Cloth Config Screen
- *
- * <p>v2.3新增：怪物附魔触发分类（两个开关：通用 / 死亡类）。</p>
- * <p>v2.4新增：游戏平衡分类下的两个开关
- * （useVanillaRarityWeight 附魔台权重映射 / allowVillagerBookTrade 村民附魔书交易）。</p>
- * <p>v2.5新增：隐身分类（hideStealthHitbox 隐身玩家碰撞箱屏蔽）。</p>
- *
- * @author RoinFlam
- */
 public class ClothConfigScreen {
 
-    /**
-     * 创建配置界面
-     * Create configuration screen
-     *
-     * @param parent 父屏幕 / Parent screen
-     * @return 配置屏幕 / Configuration screen
-     */
     public static Screen createConfigScreen(Screen parent) {
         ConfigBuilder builder = ConfigBuilder.create()
                 .setParentScreen(parent)
                 .setTitle(Component.translatable("config.carianstyle.title"))
                 .setSavingRunnable(() -> {
-                    // 保存配置
-                    // Save configuration
                     ConfigLoader.COMMON_CONFIG.save();
-                    // 同步配置到静态字段
-                    // Sync config to static fields
                     ConfigLoader.bake();
                 });
 
         ConfigEntryBuilder entryBuilder = builder.entryBuilder();
 
-        // ═══════════════════════════════════════════════════════════════
-        // 调试设置 / Debug Settings
-        // ═══════════════════════════════════════════════════════════════
         ConfigCategory debugCategory = builder.getOrCreateCategory(
                 Component.translatable("config.carianstyle.category.debug"));
 
@@ -59,9 +34,6 @@ public class ClothConfigScreen {
                 .setSaveConsumer(ConfigLoader.COMMON.enableDetailedLogging::set)
                 .build());
 
-        // ═══════════════════════════════════════════════════════════════
-        // 附魔系统 / Enchantment System
-        // ═══════════════════════════════════════════════════════════════
         ConfigCategory enchantmentCategory = builder.getOrCreateCategory(
                 Component.translatable("config.carianstyle.category.enchantment"));
 
@@ -109,9 +81,6 @@ public class ClothConfigScreen {
                 .setSaveConsumer(ConfigLoader.COMMON.prayerfulStrikeMaxHealth::set)
                 .build());
 
-        // ═══════════════════════════════════════════════════════════════
-        // 真伤系统 / True Damage System
-        // ═══════════════════════════════════════════════════════════════
         ConfigCategory trueDamageCategory = builder.getOrCreateCategory(
                 Component.translatable("config.carianstyle.category.trueDamage"));
 
@@ -123,9 +92,6 @@ public class ClothConfigScreen {
                 .setSaveConsumer(ConfigLoader.COMMON.enableTrueDamage::set)
                 .build());
 
-        // ═══════════════════════════════════════════════════════════════
-        // 宝藏附魔配置 / Treasure Enchantment Configuration
-        // ═══════════════════════════════════════════════════════════════
         ConfigCategory treasureCategory = builder.getOrCreateCategory(
                 Component.translatable("config.carianstyle.category.treasure"));
 
@@ -153,9 +119,6 @@ public class ClothConfigScreen {
                 .setSaveConsumer(ConfigLoader.COMMON.isTreasureUncommonEnchantment::set)
                 .build());
 
-        // ═══════════════════════════════════════════════════════════════
-        // 游戏平衡配置 / Game Balance Configuration
-        // ═══════════════════════════════════════════════════════════════
         ConfigCategory balanceCategory = builder.getOrCreateCategory(
                 Component.translatable("config.carianstyle.category.balance"));
 
@@ -167,7 +130,6 @@ public class ClothConfigScreen {
                 .setSaveConsumer(ConfigLoader.COMMON.levelLimit::set)
                 .build());
 
-        // 高等级衰减
         balanceCategory.addEntry(entryBuilder.startBooleanToggle(
                         Component.translatable("config.carianstyle.levelDecay.enabled"),
                         ConfigLoader.COMMON.levelDecayEnabled.get())
@@ -230,7 +192,6 @@ public class ClothConfigScreen {
                 .setSaveConsumer(ConfigLoader.COMMON.enchantingDifficulty::set)
                 .build());
 
-        // v2.4新增：附魔台候选权重映射
         balanceCategory.addEntry(entryBuilder.startBooleanToggle(
                         Component.translatable("config.carianstyle.useVanillaRarityWeight"),
                         ConfigLoader.COMMON.useVanillaRarityWeight.get())
@@ -239,7 +200,6 @@ public class ClothConfigScreen {
                 .setSaveConsumer(ConfigLoader.COMMON.useVanillaRarityWeight::set)
                 .build());
 
-        // v2.4新增：村民附魔书交易池
         balanceCategory.addEntry(entryBuilder.startBooleanToggle(
                         Component.translatable("config.carianstyle.allowVillagerBookTrade"),
                         ConfigLoader.COMMON.allowVillagerBookTrade.get())
@@ -248,9 +208,6 @@ public class ClothConfigScreen {
                 .setSaveConsumer(ConfigLoader.COMMON.allowVillagerBookTrade::set)
                 .build());
 
-        // ═══════════════════════════════════════════════════════════════
-        // 怪物附魔触发配置 / Mob Enchantment Trigger Configuration（v2.3新增）
-        // ═══════════════════════════════════════════════════════════════
         ConfigCategory mobTriggerCategory = builder.getOrCreateCategory(
                 Component.translatable("config.carianstyle.category.mobTrigger"));
 
@@ -270,9 +227,6 @@ public class ClothConfigScreen {
                 .setSaveConsumer(ConfigLoader.COMMON.allowMobTriggerDeathEnchantments::set)
                 .build());
 
-        // ═══════════════════════════════════════════════════════════════
-        // 隐身配置 / Stealth Configuration（v2.5新增）
-        // ═══════════════════════════════════════════════════════════════
         ConfigCategory stealthCategory = builder.getOrCreateCategory(
                 Component.translatable("config.carianstyle.category.stealth"));
 

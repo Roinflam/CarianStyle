@@ -4,7 +4,6 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import pers.roinflam.carianstyle.event.LivingDeathEvent;
 
-/** {@link LivingDeathEvent} 的字段型实现：Fabric 侧的发出点和测试台直接 new。 */
 public final class LivingDeathEventImpl extends LivingDeathEvent {
 
     private final LivingEntity entity;

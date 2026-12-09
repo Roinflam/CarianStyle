@@ -12,17 +12,8 @@ import pers.roinflam.carianstyle.block.light.HideLight;
 
 import java.util.function.Supplier;
 
-/**
- * 模组方块注册类
- * <p>
- * 使用 DeferredRegister 方式注册所有自定义方块
- * </p>
- */
 public class CarianStyleBlocks {
 
-    /**
-     * 猩红火焰方块
-     */
     public static final Supplier<CrimsonFlame> CRIMSON_FLAME = CarianContent.register(Registries.BLOCK, "crimson_flame", () ->
             new CrimsonFlame(
                     BlockBehaviour.Properties.of()
@@ -33,9 +24,6 @@ public class CarianStyleBlocks {
             )
     );
 
-    /**
-     * 白色火焰方块
-     */
     public static final Supplier<WhiteFlame> WHITE_FLAME = CarianContent.register(Registries.BLOCK, "white_flame", () ->
             new WhiteFlame(
                     BlockBehaviour.Properties.of()
@@ -46,9 +34,6 @@ public class CarianStyleBlocks {
             )
     );
 
-    /**
-     * 黄色火焰方块
-     */
     public static final Supplier<YellowFlame> YELLOW_FLAME = CarianContent.register(Registries.BLOCK, "yellow_flame", () ->
             new YellowFlame(
                     BlockBehaviour.Properties.of()
@@ -59,9 +44,6 @@ public class CarianStyleBlocks {
             )
     );
 
-    /**
-     * 隐藏光源方块
-     */
     public static final Supplier<HideLight> HIDE_LIGHT = CarianContent.register(Registries.BLOCK, "hide_light", () ->
             new HideLight(
                     BlockBehaviour.Properties.of()

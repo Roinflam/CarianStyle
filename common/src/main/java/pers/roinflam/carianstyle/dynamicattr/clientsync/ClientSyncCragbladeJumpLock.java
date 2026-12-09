@@ -9,13 +9,7 @@ import javax.annotation.Nonnull;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 import pers.roinflam.carianstyle.event.PlayerTickEvent;
 
-/**
- * 岩石剑的「无法跳跃」在客户端的那一半
- * <p>
- * 玩家的跳跃是客户端 {@code aiStep} 发起的，服务端设跳跃冷却拦不住。
- * 这里查序列号 20，在玩家 tick 开头（{@code aiStep} 之前）把本地玩家的跳跃冷却顶住。
- * </p>
- */
+// 跳跃是客户端 aiStep 发起的，服务端设跳跃冷却拦不住，要在玩家 tick 开头、aiStep 之前把本地玩家的跳跃冷却顶住
 @EventBusSubscriber(side = EventBusSubscriber.Side.CLIENT)
 public final class ClientSyncCragbladeJumpLock {
 

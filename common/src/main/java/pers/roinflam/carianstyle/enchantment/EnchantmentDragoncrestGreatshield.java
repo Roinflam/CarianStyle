@@ -26,13 +26,6 @@ import pers.roinflam.carianstyle.tuning.EnchantmentValues;
 import pers.roinflam.carianstyle.utils.util.DamageSourceUtil;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 
-/**
- * 龙徽大盾附魔
- * <p>v2.1：LivingDamage受击者叠盾入口接入怪物附魔触发开关</p>
- *
- * @author RoinFlam
- * @version 2.1
- */
 @AutoRegisterEnchantment(
         id = "dragoncrest_greatshield",
         category = pers.roinflam.carianstyle.annotation.EnchantmentCategory.GENERAL,
@@ -43,34 +36,18 @@ import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 @EventBusSubscriber
 public class EnchantmentDragoncrestGreatshield extends EnchantmentBase {
 
-    // ==================== 可调数值（config/carianstyle/enchantment_values.json）====================
-    // 句柄存为 static final，读取时是一次字段访问，可安全用在伤害/tick 路径上。
-    // 修改数值后请自行同步修改语言文件中的 enchantment.carianstyle.dragoncrest_greatshield.desc，
-    //   否则玩家看到的描述会与实际效果不符。
+    // 改了这里的默认值要一起改语言文件里的 enchantment.carianstyle.dragoncrest_greatshield.desc，描述里的数是写死的
 
-    /** 本附魔在数值配置文件中的分组键 */
     private static final String VALUE_ID = "dragoncrest_greatshield";
 
-    /**
-     * 护盾叠加的最高层数
-     * <p>默认 19，允许范围 0 ~ 127。</p>
-     */
     private static final EnchantmentValues.Handle MAX_SHIELD_LEVEL =
             EnchantmentValues.define(VALUE_ID, "max_shield_level",
                     19, 0, 127);
 
-    /**
-     * 护盾持续时间（tick）
-     * <p>默认 600，允许范围 20 ~ 12000。</p>
-     */
     private static final EnchantmentValues.Handle SHIELD_DURATION =
             EnchantmentValues.define(VALUE_ID, "shield_duration",
                     600, 20, 12000);
 
-    /**
-     * 护盾生效时受到伤害的倍率（越小减伤越多）
-     * <p>默认 0.75，允许范围 0.0 ~ 1.0。</p>
-     */
     private static final EnchantmentValues.Handle DAMAGE_MULTIPLIER =
             EnchantmentValues.define(VALUE_ID, "damage_multiplier",
                     0.75D, 0.0D, 1.0D);
@@ -96,7 +73,6 @@ public class EnchantmentDragoncrestGreatshield extends EnchantmentBase {
 
         LivingEntity victim = evt.getEntity();
 
-        // v2.1：怪物附魔触发开关（受击者视角，物理叠层护盾）
         if (EnchantmentEventHandler.shouldBlockMobTrigger(victim, false)) return;
 
         Enchantment dragoncrest = EnchantmentRegistry.getEnchantmentByClass(EnchantmentDragoncrestGreatshield.class);

@@ -26,302 +26,117 @@ import java.util.Map;
 import java.util.Set;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 
-/**
- * 卡利亚式奉还「待命辉剑阵」客户端渲染器（纯客户端自绘，<b>零网络包</b>）。
- * <p>
- * 对应 {@code EnchantmentCarianRetaliation}：举盾受到魔法或远程伤害时，
- * 生成 3 道魔法辉剑自动追踪射向攻击者，每道造成 [等级]×20% 魔法伤害。
- * </p>
- * <p>
- * <b>本渲染器画的是「反击尚未触发」的待命状态</b>——玩家举起盾的那一刻，
- * 盾前浮现一面卡利亚辉石法阵，三道辉剑悬在阵上缓缓公转、剑尖朝外，
- * 等着有人把魔法或箭射过来。真正打出去之后，那三道剑由
- * {@link GlintbladesEffectRenderer} 接管（它渲染的正是本附魔生成的
- * {@code EntityGlintblades} 实体），二者<b>共用同一套辉石蓝配色</b>，
- * 视觉上是连续的：待命 → 射出，同一批剑。
- * </p>
- *
- * <h3>为什么不需要任何网络包</h3>
- * <p>
- * 生效条件只有两个，而<b>客户端两样都能自己读到</b>：
- * </p>
- * <ol>
- *     <li><b>正在举盾</b> —— {@code entity.isBlocking()}。原版的「正在使用物品」标志
- *         （{@code SharedFlags} 的 USING_ITEM 位）与 {@code useItem} 本身都随实体正常同步，
- *         因此观察者能准确知道别人有没有举盾；</li>
- *     <li><b>举着的那面盾带 carian_retaliation</b> —— 直接读
- *         {@code entity.getUseItem()} 的附魔 NBT。<b>用「正在使用的物品」而不是遍历双手，
- *         比检查主手 / 副手更准确</b>：举盾时 {@code getUseItem()} 返回的就是那面盾，
- *         不会把另一只手里恰好也带同名附魔的物品误判进来。</li>
- * </ol>
- * <p>
- * 这与 {@code DarkMoonRenderer} 判定暗月、{@code ScarletRotMistRenderer} 判定腐败女神
- * 是同一手法。相比之下，猩红腐败 / 冻伤 / 出血那些必须走 {@code ClientSyncEffectManager}
- * 的原因是它们基于 {@code MobEffect}——原版只在观察者<b>开始追踪</b>某实体的那一刻
- * 同步一次效果列表，战斗中途新加的效果收不到。附魔与举盾状态都没有这个问题。
- * </p>
- * <p>
- * 因此本渲染器<b>不占用任何效果序列号、不新增任何包、服务端零开销</b>，
- * 也不需要改动 {@code EnchantmentCarianRetaliation} 一行代码。
- * </p>
- *
- * <h3>形状语言：垂直于朝向的盾面法阵</h3>
- * <p>
- * 本模组现有的法阵<b>全部铺在地上</b>（因果律、冻结地震、癫火、光环、祈祷一击……），
- * 唯一的例外是 {@link GlintbladesEffectRenderer} 那个跟着辉剑走的小符文阵。
- * 本渲染器把法阵<b>立起来、垂直于持有者的朝向</b>——也就是「贴在盾面前方」，
- * 这个姿态在全模组独一份，远看就能读出「他举着盾、盾前有东西」。
- * </p>
- * <p>
- * <b>三个元素：</b>
- * </p>
- * <ol>
- *     <li><b>盾前法阵</b>（{@link #drawWardCircle}）——双环 + 六芒星 + 外缘刻度，
- *         缓慢自转。六芒星是卡利亚辉石魔法在本模组的既定符号
- *         （{@code AuraGroundRenderer.motifCarian} 与 {@code GlintbladesEffectRenderer}
- *         都用它），沿用可以让玩家一眼归类到「这是卡利亚的东西」；</li>
- *     <li><b>三道待命辉剑</b>（{@link #drawStandbyBlades}）——沿阵圆周 120° 均布，
- *         <b>剑尖朝外</b>（径向），缓慢公转并各自轻微起伏。数量刻意固定为 3，
- *         与附魔实际生成的辉剑数一致——玩家看到几把，反击时就飞出去几把；</li>
- *     <li><b>阵心辉光</b>（{@link #drawCore}）——一点小菱形柔光，作为视觉锚点。</li>
- * </ol>
- *
- * <h3>举盾 / 放盾的出入动画</h3>
- * <p>
- * <b>举起</b>用 {@code entity.getTicksUsingItem()} 驱动——这是原版自带的
- * 「已使用物品多少 tick」计数器，随实体同步，天然就是我们要的展开进度，
- * 不需要自己维护任何状态。前 {@link #APPEAR_TICKS} tick 内法阵由小到大展开、
- * 亮度淡入。
- * </p>
- * <p>
- * <b>放下</b>则必须自己记一笔：盾一放下 {@code isBlocking()} 立刻为 false，
- * 若不做处理法阵会「啪」地消失，很生硬。故用 {@link #FADE_STATE} 记录
- * 「最后一次仍在举盾的时刻与当时的姿态」，放下后原地收缩淡出
- * {@link #FADE_SECONDS} 秒。这套状态机与 {@code AuraGroundRenderer} 的
- * 光环淡出同源，但更轻——只在<b>本帧不再举盾、而上一帧还在举</b>的实体上创建条目，
- * 淡出结束即移除，稳态下 Map 恒为空。
- * </p>
- *
- * <h3>性能</h3>
- * <p>
- * 单个实体每帧顶点量：
- * </p>
- * <pre>
- * 外环（24 段 × 6）                    144
- * 内环（24 段 × 6）                    144
- * 六芒星（6 条线 × 6）                  36
- * 外缘刻度（12 条 × 6）                 72
- * 三道辉剑（3 把 × 2 面 × 6 × 2 层）    72
- * 剑尖光点（3 × 12）                    36
- * 阵心辉光（12）                        12
- * ─────────────────────────────────────
- * 合计                            ~516 顶点 / 实体 / 帧
- * </pre>
- * <p>
- * 举盾是<b>持续状态</b>，团战中盾战玩家可能长时间挂着，故完整接入
- * {@link VisualLod}（含 {@link VisualLod#countInstance()}——少登记一个渲染器
- * 就会让全局 {@code crowdFactor} 被系统性高估，已接入的重量级渲染器就削减不足）。
- * </p>
- * <p>
- * <b>三个主题色全是编译期常量、演出中只有 alpha 与尺寸在变、色相从不插值</b>，
- * 故全部预解包为 {@code C_} 常量，颜色相关堆分配恒为 0，无需 {@code SCRATCH} 缓冲；
- * 几何也全部用标量内联，无任何临时数组。
- * </p>
- *
- * @author RoinFlam
- * @version 1.0
- */
+// 画的是举着盾、还没反击的待命状态；打出去以后那三道剑由 GlintbladesEffectRenderer 接管。
+// 不用网络包：isBlocking() 和 getUseItem() 都随实体同步，附魔在物品 NBT 里；用 getUseItem() 不遍历双手，另一只手碰巧也带这个附魔时不会误判。
+// 效果类特效得走 ClientSyncEffectManager，是因为原版只在开始追踪实体时同步一次效果列表，附魔和举盾没这个问题。
+// 举起靠原版 getTicksUsingItem() 驱动；放下时 isBlocking() 立刻变 false，所以用 FADE_STATE 记下最后的姿态原地淡出。
 @EventBusSubscriber(side = EventBusSubscriber.Side.CLIENT)
 public final class CarianRetaliationRenderer {
 
-    /** 卡利亚式奉还附魔的注册 id（按 {@code carianstyle:<id>} 解析） */
     private static final String RETALIATION_ID = "carian_retaliation";
 
-    /** 距离裁剪（格）。必须 ≤ {@link SharedEntityQuery#QUERY_RANGE}，否则会漏掉实体。 */
+    // 不能大于 SharedEntityQuery.QUERY_RANGE，不然会漏实体
     private static final double CULL = 48.0;
     private static final double CULL_SQR = CULL * CULL;
     private static final float TAU = (float) (Math.PI * 2.0);
 
-    /**
-     * 渲染器起始墙钟毫秒（类加载时固定）。
-     * <p>动画时间必须用差值再转 float：直接 {@code currentTimeMillis()/1000f} 数值约 1.7e9，
-     * 超出 float 有效精度，逐帧算出的时间会完全相同、动画彻底静止。</p>
-     */
+    // 用差值再转 float：currentTimeMillis()/1000f 约 1.7e9，超出 float 精度，逐帧算出来一样，动画不动
     private static final long START_MILLIS = System.currentTimeMillis();
 
-    /**
-     * 举盾展开动画时长（tick）。
-     * <p>由原版的 {@code getTicksUsingItem()} 驱动，无需自维护状态（详见类注释）。
-     * 6 tick(0.3 秒) 与原版盾牌的举起手感接近，不会显得拖沓。</p>
-     */
+    // 6 tick 和原版盾牌举起的手感差不多
     private static final float APPEAR_TICKS = 6.0f;
 
-    /** 放盾收缩淡出时长（秒） */
     private static final float FADE_SECONDS = 0.28f;
 
-    // ===== LOD 下限与保留阈值 =====
-    /** 法阵环的最少分段数：半径仅约 0.75 格，14 段的偏离量不足 2cm */
+    // 半径才 0.75 格左右，14 段偏离不到 2cm
     private static final int RING_SEGMENTS_MIN = 14;
-    /** 外缘刻度层的保留阈值：细密小段，远处糊成一圈 */
     private static final float TICK_KEEP_THRESHOLD = 0.5f;
-    /** 内环层的保留阈值：外环 + 六芒星已足够表达法阵，内环是层次补充 */
     private static final float INNER_RING_KEEP_THRESHOLD = 0.45f;
-    /** 剑尖光点层的保留阈值：极小的装饰光点 */
     private static final float BLADE_SPARK_KEEP_THRESHOLD = 0.4f;
 
-    // ===== 配色（0xRRGGBB）=====
-    // 刻意与 GlintbladesEffectRenderer 取同一组三色——本附魔生成的正是那些辉剑，
-    // 待命状态与飞行状态用同一配色，视觉上是连续的「同一批剑」。
-    /** 辉石白热：剑刃核心、阵心辉光、六芒星 */
+    // 和 GlintbladesEffectRenderer 用同一组颜色，待命的和飞出去的是同一批剑，要改两边一起改
     private static final int GLINT_CORE = 0xEAF4FF;
-    /** 辉石蓝：主色，法阵双环与剑身光晕 */
     private static final int GLINT_BLUE = 0x8FD2FF;
-    /** 辉石深蓝：内环与剑柄侧的暗部 */
     private static final int GLINT_DEEP = 0x3A6FC0;
 
-    // ===== 预解包的固定配色（只读，切勿作为写入目标）=====
-    // C_ 前缀是本模组约定，表示「类加载时解包一次、此后永久复用的常量颜色数组」。
-    // Java 没有不可变数组，一旦被误当作 VisualColor.*Into 的 dst 传入，
-    // 会永久污染该配色且之后每帧都是错的——改动这几行时务必留意。
-    //
-    // 本渲染器的三个主题色全是编译期常量、演出中只有 alpha 与尺寸在变、色相从不插值，
-    // 因此不需要任何 SCRATCH 复用缓冲，颜色相关分配恒为 0。
-    /** 辉石白热（剑刃核心 / 六芒星 / 阵心） */
+    // C_ 开头的是类加载时解包好的常量，只读：Java 数组没法设成不可变，
+    // 误当 VisualColor.*Into 的 dst 传进去，这个配色以后每帧都是错的
     private static final float[] C_GLINT_CORE = VisualColor.constant(GLINT_CORE);
-    /** 辉石蓝（法阵外环 / 剑身光晕 / 刻度） */
     private static final float[] C_GLINT_BLUE = VisualColor.constant(GLINT_BLUE);
-    /** 辉石深蓝（法阵内环） */
     private static final float[] C_GLINT_DEEP = VisualColor.constant(GLINT_DEEP);
 
-    // ===== 盾前法阵几何参数 =====
-    /** 法阵中心相对实体的前方距离（格）：约在盾牌外侧一点点 */
     private static final double WARD_FORWARD = 0.72;
-    /** 法阵中心高度（格，自脚底算起）：约在胸口，与举盾时盾牌的位置一致 */
     private static final double WARD_HEIGHT = 1.15;
-    /** 法阵外环半径（格） */
     private static final double WARD_RADIUS = 0.75;
-    /** 内环半径相对外环的比例 */
     private static final double WARD_INNER_RATIO = 0.58;
-    /** 六芒星半径相对外环的比例 */
     private static final double WARD_STAR_RATIO = 0.82;
-    /** 法阵环分段数 */
     private static final int WARD_SEGMENTS = 24;
-    /** 法阵环线半宽（格） */
     private static final double WARD_RING_HALF = 0.022;
-    /** 法阵自转速度（弧度/秒）——缓慢，表现「蓄势待发」而非「正在施法」 */
     private static final float WARD_ROT_SPEED = 0.75f;
-    /** 法阵呼吸速度 */
     private static final float WARD_BREATH_SPEED = 1.6f;
-    /** 法阵外环不透明度 */
     private static final float WARD_RING_ALPHA = 0.8f;
-    /** 法阵内环不透明度 */
     private static final float WARD_INNER_ALPHA = 0.55f;
-    /** 六芒星不透明度 */
     private static final float WARD_STAR_ALPHA = 0.7f;
-    /** 外缘刻度数量 */
     private static final int WARD_TICK_COUNT = 12;
-    /** 外缘刻度长度（格） */
     private static final double WARD_TICK_LENGTH = 0.12;
     private static final float WARD_TICK_ALPHA = 0.45f;
 
-    // ===== 待命辉剑几何参数 =====
-    /**
-     * 待命辉剑数量。
-     * <p><b>固定为 3，与附魔实际生成的辉剑数一致</b>——玩家看到几把待命，
-     * 反击时就飞出去几把，视觉与机制严格对应。等级只影响每道的伤害，不影响数量，
-     * 故这里也不随等级变化。</p>
-     */
+    // 固定 3 把，和附魔实际生成的辉剑数一样；等级只影响伤害，不影响数量
     private static final int BLADE_COUNT = 3;
-    /** 辉剑公转半径相对法阵外环的比例 */
     private static final double BLADE_ORBIT_RATIO = 0.62;
-    /** 辉剑刃长（格） */
     private static final double BLADE_LENGTH = 0.42;
-    /** 辉剑刃半宽（格） */
     private static final double BLADE_HALF_WIDTH = 0.035;
-    /** 辉剑公转速度（弧度/秒）——比法阵略快，形成相对运动 */
     private static final float BLADE_ORBIT_SPEED = 1.15f;
-    /** 辉剑各自轻微起伏的速度 */
     private static final float BLADE_BOB_SPEED = 2.3f;
-    /** 辉剑起伏幅度（格） */
     private static final double BLADE_BOB_AMOUNT = 0.05;
     private static final float BLADE_ALPHA = 0.9f;
 
-    // ===== 阵心辉光 =====
-    /** 阵心光点半尺寸（格） */
     private static final float CORE_SIZE = 0.075f;
     private static final float CORE_ALPHA = 0.75f;
 
-    /** 卡利亚式奉还附魔懒解析缓存（注册表在 mod 加载后才可用，首次解析成功后固定） */
+    // 注册表要等模组加载完才能查，所以懒解析，解析成功后就不变了
     private static Enchantment retaliationCache;
-    /** 是否已成功解析 */
     private static boolean retaliationResolved;
 
-    /**
-     * 放盾淡出状态（按实体网络 id 索引）。
-     * <p>
-     * 只在「本帧不再举盾、而上一帧还在举」的实体上创建条目，淡出结束即移除，
-     * 因此稳态下（没人刚放下盾）本 Map 恒为空、零开销。
-     * </p>
-     * <p>仅渲染线程访问，无并发问题。</p>
-     */
     private static final Map<Integer, FadeState> FADE_STATE = new HashMap<>();
 
-    /**
-     * 一个正在淡出的待命阵：记录放盾瞬间的姿态，供原地收缩淡出。
-     * <p>
-     * <b>为什么要记世界坐标而不是每帧重新取实体位置：</b>放盾之后玩家可能立刻
-     * 冲出去、或者转身——若继续跟随，法阵会跟着人跑，读起来像「盾放下了阵还在追」。
-     * 定格在放盾那一刻的位置与朝向、原地收缩消失，才符合「护盾撤了」的语义。
-     * </p>
-     */
+    // 记放盾那一刻的坐标和朝向，不跟着实体走：放下盾以后人冲出去或转身，阵跟着跑就像盾放下了阵还在追
     private static final class FadeState {
-        /** 开始淡出的时刻（秒，墙钟） */
         float startTime;
-        /** 放盾瞬间的法阵中心世界坐标 */
         double x;
         double y;
         double z;
-        /** 放盾瞬间的朝向（弧度，水平） */
         float yawRad;
-        /** 放盾瞬间的展开进度（若盾刚举起就放下，法阵还没完全展开，淡出应从当时的大小开始） */
+        // 刚举起就放下时法阵还没展开完，淡出要从当时的大小开始
         float appear;
     }
 
     private CarianRetaliationRenderer() {
     }
 
-    /**
-     * 世界渲染回调：绘制相机附近所有「举着带卡利亚式奉还的盾」实体的待命辉剑阵。
-     *
-     * @param event 渲染阶段事件
-     */
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
             return;
         }
 
-        // 特效开关（v-toggle）：玩家在附魔百科的「特效开关」页关掉本项时整段跳过。
-        // 位置刻意放在阶段判断之后、任何实体查询与几何计算之前——若放进循环里，
-        // 就只省掉了绘制，SharedEntityQuery 与遍历的开销照付。
-        // VisualToggle.isEnabled 编译后是一次数组下标读取，放在这里的成本可忽略。
+        // 开关要判断在实体查询和几何计算之前，放进循环里就只省掉了绘制
         if (!VisualToggle.isEnabled(VisualEffectType.CARIAN_RETALIATION)) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        // 离开世界：清空淡出状态，避免残留到下次进入世界后与新的实体 id 撞号
+        // 离开世界时要清掉，不然会留到下次进世界，和新的实体 id 撞号
         if (mc.level == null || mc.player == null) {
             FADE_STATE.clear();
             return;
         }
-        // 共享批次未开启：直接跳过
         BufferBuilder builder = VisualBatch.builder();
         if (builder == null) {
             return;
         }
         Enchantment retaliation = resolveRetaliation();
         if (retaliation == null) {
-            // 附魔未注册（如被 uninstallEnchantment 配置禁用）：不绘制
+            // 附魔可能被 uninstallEnchantment 配置禁用了，没注册
             return;
         }
         Vec3 cam = VisualBatch.cameraPosition();
@@ -335,7 +150,6 @@ public final class CarianRetaliationRenderer {
 
         List<LivingEntity> candidates = SharedEntityQuery.livingEntitiesNearCamera(mc, cam);
 
-        // ===== 1) 本帧仍在举盾的实体：正常绘制，并登记以便下一帧判断「刚放下」=====
         Set<Integer> stillBlocking = new HashSet<>();
 
         for (LivingEntity entity : candidates) {
@@ -347,12 +161,10 @@ public final class CarianRetaliationRenderer {
             double ey = Mth.lerp((double) partial, entity.yo, entity.getY());
             double ez = Mth.lerp((double) partial, entity.zo, entity.getZ());
 
-            // 朝向：用插值后的 yRot，转身时法阵跟着平滑转，不会一格一格跳
             float yawDeg = Mth.rotLerp(partial, entity.yRotO, entity.getYRot());
             float yawRad = yawDeg * ((float) Math.PI / 180f);
 
-            // 法阵中心：实体前方 WARD_FORWARD 格、胸口高度。
-            // MC 中 yaw=0 面向 +Z，故朝向单位向量为 (-sin, 0, cos)
+            // MC 里 yaw=0 面向 +Z，朝向单位向量是 (-sin, 0, cos)
             double fwdX = -Math.sin(yawRad);
             double fwdZ = Math.cos(yawRad);
             double wx = ex + fwdX * WARD_FORWARD;
@@ -367,19 +179,18 @@ public final class CarianRetaliationRenderer {
                 continue;
             }
 
-            // 展开进度：直接用原版的「已使用物品 tick 数」，无需自维护状态
             float appear = easeOutCubic(Mth.clamp(
                     (entity.getTicksUsingItem() + partial) / APPEAR_TICKS, 0f, 1f));
 
             int id = entity.getId();
             stillBlocking.add(id);
-            // 持续刷新淡出状态里的姿态快照——放下盾的那一帧刚好留下最后的正确姿态
+            // 举着盾时每帧刷新姿态快照，放下那一帧留下的就是最后的姿态
             FadeState st = FADE_STATE.get(id);
             if (st == null) {
                 st = new FadeState();
                 FADE_STATE.put(id, st);
             }
-            st.startTime = -1f; // 仍在举盾：清除淡出标记
+            st.startTime = -1f;
             st.x = wx;
             st.y = wy;
             st.z = wz;
@@ -393,7 +204,6 @@ public final class CarianRetaliationRenderer {
                     (float) dx, (float) dy, (float) dz, yawRad, appear, 1f, time, id, detail);
         }
 
-        // ===== 2) 刚放下盾的实体：原地收缩淡出 =====
         Iterator<Map.Entry<Integer, FadeState>> it = FADE_STATE.entrySet().iterator();
         while (it.hasNext()) {
             Map.Entry<Integer, FadeState> e = it.next();
@@ -401,22 +211,20 @@ public final class CarianRetaliationRenderer {
             FadeState st = e.getValue();
 
             if (stillBlocking.contains(id)) {
-                continue; // 本帧仍在举盾，已在上面画过
+                continue;
             }
 
             if (st.startTime < 0f) {
-                // 本帧刚放下：开始计时
                 st.startTime = time;
             }
 
             float t = (time - st.startTime) / FADE_SECONDS;
             if (t >= 1f) {
-                it.remove(); // 淡出结束
+                it.remove();
                 continue;
             }
 
             float v = 1f - t;
-            // 收缩到 60% 并淡出——「护盾撤了」的收势
             float shrink = st.appear * (0.6f + 0.4f * v);
 
             double dx = st.x - cam.x;
@@ -424,7 +232,7 @@ public final class CarianRetaliationRenderer {
             double dz = st.z - cam.z;
             double distSqr = dx * dx + dy * dy + dz * dz;
             if (distSqr > CULL_SQR) {
-                continue; // 太远：本帧不画，但淡出计时继续
+                continue;
             }
 
             float detail = VisualLod.detail(distSqr);
@@ -435,24 +243,7 @@ public final class CarianRetaliationRenderer {
         }
     }
 
-    /**
-     * 判断实体是否「正在举着一面带卡利亚式奉还的盾」。
-     * <p>
-     * <b>用 {@code getUseItem()} 而非遍历双手</b>：举盾时正在使用的物品<b>就是</b>那面盾，
-     * 这样既准确（不会把另一只手里恰好也带同名附魔的物品算进来），
-     * 也省掉一次槽位遍历。{@code isBlocking()} 内部已经检查了
-     * 「正在使用 + 使用动作为 BLOCK」，因此不必再判物品是不是盾。
-     * </p>
-     * <p>
-     * 用 {@link ItemStack#isEnchanted()} 做廉价前置过滤——该方法只检查 NBT 标签是否存在、
-     * 不做任何反序列化，能砍掉未附魔盾牌的 {@code getItemEnchantmentLevel} 调用
-     * （后者会逐条遍历附魔 NBT 并做 {@code ResourceLocation} 解析）。
-     * </p>
-     *
-     * @param entity      待判定实体
-     * @param retaliation 卡利亚式奉还附魔（非 null，调用方已判空）
-     * @return 正在举着带该附魔的盾返回 true
-     */
+    // isBlocking() 已经查过正在使用且动作是 BLOCK，不用再判是不是盾
     private static boolean isRetaliationBlocking(LivingEntity entity, Enchantment retaliation) {
         if (!entity.isBlocking()) {
             return false;
@@ -464,12 +255,7 @@ public final class CarianRetaliationRenderer {
         return EnchantmentHelper.getItemEnchantmentLevel(retaliation, shield) > 0;
     }
 
-    /**
-     * 懒解析卡利亚式奉还附魔对象（注册表在 mod 加载后才可用，故首次调用时解析并缓存）。
-     * <p>仅在成功解析后才标记完成，否则下次重试——避免在注册表尚未就绪时把 null 固化下来。</p>
-     *
-     * @return 附魔对象；未注册（如被配置禁用）时返回 null
-     */
+    // 解析到了才标记完成，注册表还没就绪时不能把 null 固化下来
     @Nullable
     private static Enchantment resolveRetaliation() {
         if (!retaliationResolved) {
@@ -480,34 +266,8 @@ public final class CarianRetaliationRenderer {
         return retaliationCache;
     }
 
-    // ==================== 主绘制 ====================
-
-    /**
-     * 绘制一整面待命辉剑阵（法阵 + 三道辉剑 + 阵心辉光）。
-     * <p>
-     * 法阵所在平面<b>垂直于持有者朝向</b>，即「贴在盾面前方」。平面的两个基向量：
-     * </p>
-     * <ul>
-     *     <li>{@code u} = 世界上方 (0,1,0)；</li>
-     *     <li>{@code w} = 朝向向量与上方的叉积 = {@code (-fwdZ, 0, fwdX)}，
-     *         即持有者的正右方。</li>
-     * </ul>
-     * <p>
-     * 平面内极坐标 {@code (角度 a, 半径 r)} 映射到世界的公式是
-     * {@code P = center + w·r·cos(a) + u·r·sin(a)}，
-     * 于是 a=0 指向持有者右手边、a=90° 指向正上方。
-     * </p>
-     *
-     * @param cx     法阵中心相对相机 X
-     * @param cy     法阵中心相对相机 Y
-     * @param cz     法阵中心相对相机 Z
-     * @param yawRad 持有者水平朝向（弧度）
-     * @param scale  尺寸系数（举起时 0→1 展开，放下时收缩）
-     * @param alpha  整体不透明度系数（放下时淡出）
-     * @param time   动画时间（秒，墙钟驱动）
-     * @param seedId 实体网络 id（错开各实体的动画相位）
-     * @param detail 本帧细节系数
-     */
+    // 平面基 u 是世界上方，w = (-fwdZ, 0, fwdX) 是持有者正右方。
+    // P = center + w·r·cos(a) + u·r·sin(a)，a=0 指右手边、90° 指正上方。
     private static void drawWard(BufferBuilder b, Matrix4f m,
                                  float cx, float cy, float cz, float yawRad,
                                  float scale, float alpha, float time, int seedId, float detail) {
@@ -515,10 +275,8 @@ public final class CarianRetaliationRenderer {
             return;
         }
 
-        // 朝向单位向量（MC 中 yaw=0 面向 +Z）
         float fwdX = -Mth.sin(yawRad);
         float fwdZ = Mth.cos(yawRad);
-        // 平面基：u = 世界上方，w = 持有者正右方（朝向 × 上方）
         float ux = 0f, uy = 1f, uz = 0f;
         float wx = -fwdZ, wy = 0f, wz = fwdX;
 
@@ -529,21 +287,7 @@ public final class CarianRetaliationRenderer {
         drawCore(b, m, cx, cy, cz, ux, uy, uz, wx, wy, wz, scale, alpha, time, seedId);
     }
 
-    /**
-     * 盾前法阵：外环 + 内环 + 六芒星 + 外缘刻度，整体缓慢自转并呼吸。
-     * <p>
-     * <b>六芒星是卡利亚辉石魔法在本模组的既定符号</b>——
-     * {@code AuraGroundRenderer.motifCarian}（魔法之境光环）与
-     * {@link GlintbladesEffectRenderer}（辉剑本体的符文阵）都用它，
-     * 沿用可以让玩家一眼把这面阵归类到「卡利亚体系」，而不是又一个不明来历的圈。
-     * </p>
-     * <p>
-     * <b>削减：</b>环分段数缩放（下限 {@link #RING_SEGMENTS_MIN}）；
-     * 内环与外缘刻度按保留阈值整层跳过。
-     * <b>外环与六芒星无论细节多低都完整绘制</b>——前者是法阵的轮廓、
-     * 后者是辨识核心，二者合计仅 180 顶点。
-     * </p>
-     */
+    // 外环和六芒星不管细节多低都画全：一个是轮廓、一个是辨识核心，加起来才 180 顶点
     private static void drawWardCircle(BufferBuilder b, Matrix4f m,
                                        float cx, float cy, float cz,
                                        float ux, float uy, float uz,
@@ -558,15 +302,12 @@ public final class CarianRetaliationRenderer {
         double hw = WARD_RING_HALF * scale;
         int segments = VisualLod.scaleSegments(WARD_SEGMENTS, RING_SEGMENTS_MIN, detail);
 
-        // 外环（法阵轮廓，不削）
         planeRing(b, m, cx, cy, cz, ux, uy, uz, wx, wy, wz,
                 radius - hw, radius + hw, segments, rot, C_GLINT_BLUE, WARD_RING_ALPHA * alpha, WARD_RING_ALPHA * alpha);
-        // 外环辉光（向外渐隐）
         planeRing(b, m, cx, cy, cz, ux, uy, uz, wx, wy, wz,
                 radius + hw, radius + hw + 0.08 * scale, segments, rot,
                 C_GLINT_BLUE, WARD_RING_ALPHA * 0.35f * alpha, 0f);
 
-        // 内环（反向自转，层次补充；远处可跳过）
         if (VisualLod.keepLayer(detail, INNER_RING_KEEP_THRESHOLD)) {
             double rInner = radius * WARD_INNER_RATIO;
             planeRing(b, m, cx, cy, cz, ux, uy, uz, wx, wy, wz,
@@ -574,7 +315,6 @@ public final class CarianRetaliationRenderer {
                     C_GLINT_DEEP, WARD_INNER_ALPHA * alpha, WARD_INNER_ALPHA * alpha);
         }
 
-        // 六芒星（两叠三角）：卡利亚辉石魔法的核心符号，不参与削减
         double rStar = radius * WARD_STAR_RATIO;
         double starHalf = hw * 0.85;
         for (int i = 0; i < 6; i++) {
@@ -586,7 +326,6 @@ public final class CarianRetaliationRenderer {
                     starHalf, C_GLINT_CORE, WARD_STAR_ALPHA * alpha, WARD_STAR_ALPHA * alpha);
         }
 
-        // 外缘刻度：均布角度，必须按步长抽取（截断会让刻度只剩一段圆弧）
         if (VisualLod.keepLayer(detail, TICK_KEEP_THRESHOLD)) {
             int drawn = VisualLod.scale(WARD_TICK_COUNT, detail);
             int step = Math.max(1, WARD_TICK_COUNT / drawn);
@@ -594,7 +333,7 @@ public final class CarianRetaliationRenderer {
             double rEnd = rStart + WARD_TICK_LENGTH * scale;
             double tickHalf = hw * 0.7;
             for (int i = 0; i < WARD_TICK_COUNT; i += step) {
-                // 角度基准用原始 WARD_TICK_COUNT，保证保留刻度的方位与全细节时一致
+                // 角度按原始 WARD_TICK_COUNT 算，抽掉一部分以后留下的刻度方位不变
                 float a = -rot * 0.6f + TAU * i / WARD_TICK_COUNT;
                 float ca = Mth.cos(a);
                 float sa = Mth.sin(a);
@@ -605,23 +344,7 @@ public final class CarianRetaliationRenderer {
         }
     }
 
-    /**
-     * 三道待命辉剑：沿法阵圆周 120° 均布，<b>剑尖朝外</b>（径向），缓慢公转并各自轻微起伏。
-     * <p>
-     * 每把剑用「十字双面」绘制——在法阵平面内沿垂直于剑身的方向展开一个四边形，
-     * 再沿<b>法阵平面法线</b>（即持有者朝向）展开另一个，
-     * 于是从正面看是一道细长的光刃、从侧面看也有厚度，不会退化成一条线。
-     * </p>
-     * <p>
-     * <b>数量固定 3 把、不随等级变化</b>——与附魔实际生成的辉剑数严格一致，
-     * 玩家看到几把待命、反击时就飞出去几把。等级只影响每道的伤害。
-     * </p>
-     * <p>
-     * <b>不参与数量削减</b>：3 把剑合计仅 72 顶点，却是「这是奉还、不是普通护盾光环」
-     * 的唯一依据；且它们是 120° 均布的，减掉任何一把都会破坏对称。
-     * 只有剑尖光点（纯装饰）按保留阈值整层跳过。
-     * </p>
-     */
+    // 不参与数量削减：3 把才 72 顶点，是认出奉还的唯一依据，120° 均布，少一把就不对称
     private static void drawStandbyBlades(BufferBuilder b, Matrix4f m,
                                           float cx, float cy, float cz,
                                           float ux, float uy, float uz,
@@ -639,25 +362,20 @@ public final class CarianRetaliationRenderer {
             float ca = Mth.cos(a);
             float sa = Mth.sin(a);
 
-            // 各自轻微起伏：沿径向小幅进出，像悬在空中微微浮动
             double bob = Mth.sin(time * BLADE_BOB_SPEED + i * 2.1f + seedId * 0.3f) * BLADE_BOB_AMOUNT * scale;
             double rInner = orbitRadius + bob;
             double rOuter = rInner + bladeLen;
 
-            // 剑身在平面内的两端（径向：内端为柄、外端为尖）
             double p0u = rInner * ca, p0v = rInner * sa;
             double p1u = rOuter * ca, p1v = rOuter * sa;
 
-            // 外层辉光（更宽更淡）
             bladeQuad(b, m, cx, cy, cz, ux, uy, uz, wx, wy, wz, fwdX, fwdZ,
                     p0u, p0v, p1u, p1v, bladeHalf * 2.2, C_GLINT_BLUE,
                     0.28f * alpha, 0.05f * alpha);
-            // 内层白热刃身（柄端略暗、尖端最亮）
             bladeQuad(b, m, cx, cy, cz, ux, uy, uz, wx, wy, wz, fwdX, fwdZ,
                     p0u, p0v, p1u, p1v, bladeHalf, C_GLINT_CORE,
                     BLADE_ALPHA * 0.45f * alpha, BLADE_ALPHA * alpha);
 
-            // 剑尖光点：纯装饰，远处看不出
             if (drawSpark) {
                 float tipX = cx + wx * (float) p1u + ux * (float) p1v;
                 float tipY = cy + wy * (float) p1u + uy * (float) p1v;
@@ -669,10 +387,6 @@ public final class CarianRetaliationRenderer {
         }
     }
 
-    /**
-     * 阵心辉光：法阵正中的一点小菱形柔光，作为视觉锚点。
-     * <p>仅 12 顶点，不参与削减。</p>
-     */
     private static void drawCore(BufferBuilder b, Matrix4f m,
                                  float cx, float cy, float cz,
                                  float ux, float uy, float uz,
@@ -683,18 +397,6 @@ public final class CarianRetaliationRenderer {
                 C_GLINT_CORE, CORE_ALPHA * alpha * pulse);
     }
 
-    // ==================== 平面几何基元 ====================
-
-    /**
-     * 在<b>垂直于持有者朝向的平面内</b>绘制一个圆环带（annulus），内外边缘可分别指定 alpha。
-     * <p>点位由平面基向量 {@code u}（上）、{@code w}（右）张成：
-     * {@code P(θ) = c + w·r·cosθ + u·r·sinθ}。</p>
-     *
-     * @param rInner   内半径
-     * @param rOuter   外半径
-     * @param segments 分段数
-     * @param rot      整环旋转角（弧度）
-     */
     private static void planeRing(BufferBuilder b, Matrix4f m,
                                   float cx, float cy, float cz,
                                   float ux, float uy, float uz,
@@ -733,23 +435,12 @@ public final class CarianRetaliationRenderer {
             b.vertex(m, ix1, iy1, iz1).color(r, g, bl, alphaInner).endVertex();
             b.vertex(m, ix0, iy0, iz0).color(r, g, bl, alphaInner).endVertex();
 
-            // 推进到下一段：本段末端即下一段起点（漏掉这两行会让整环塌成一个扇形）
+            // 这两行不能漏，漏了整环会塌成一个扇形
             prevCos = ca;
             prevSin = sa;
         }
     }
 
-    /**
-     * 在平面内绘制一条带宽度的线段（用平面二维坐标表达端点）。
-     * <p>供六芒星与外缘刻度使用：法阵的全部图案都活在这个平面里，
-     * 用二维坐标描述比逐点算三维方便得多，也不易出错。</p>
-     *
-     * @param px1 起点在平面内的 w 分量（右）
-     * @param py1 起点在平面内的 u 分量（上）
-     * @param px2 终点在平面内的 w 分量
-     * @param py2 终点在平面内的 u 分量
-     * @param hw  线半宽
-     */
     private static void planeLine(BufferBuilder b, Matrix4f m,
                                   float cx, float cy, float cz,
                                   float ux, float uy, float uz,
@@ -762,12 +453,10 @@ public final class CarianRetaliationRenderer {
         if (len < 1.0e-6) {
             return;
         }
-        // 平面内的法线 × 半宽
         double nx = -ddy / len * hw;
         double ny = ddx / len * hw;
 
         float r = col[0], g = col[1], bl = col[2];
-        // 四个角点（平面二维 → 世界三维）
         double a1u = px1 + nx, a1w = py1 + ny;
         double a2u = px1 - nx, a2w = py1 - ny;
         double b1u = px2 + nx, b1w = py2 + ny;
@@ -795,24 +484,7 @@ public final class CarianRetaliationRenderer {
         b.vertex(m, ax2, ay2, az2).color(r, g, bl, a1).endVertex();
     }
 
-    /**
-     * 绘制一把待命辉剑的刃身：「十字双面」——在法阵平面内沿垂直于剑身的方向展开一个四边形，
-     * 再沿<b>法阵平面法线</b>（即持有者朝向 {@code fwd}）展开另一个。
-     * <p>
-     * 只画平面内那一面的话，从侧面看剑会退化成一条线；补上沿法线的那一面之后，
-     * 从任何角度看都有厚度。手法与 {@code AoeEffectRenderer.lightningSegment} 同源，
-     * 区别是展开方向取自法阵的平面基而非世界轴——法阵可以朝任意水平方向，
-     * 用世界 X/Z 展开在某些朝向下会退化。
-     * </p>
-     *
-     * @param px1 剑柄端在平面内的 w 分量
-     * @param py1 剑柄端在平面内的 u 分量
-     * @param px2 剑尖端在平面内的 w 分量
-     * @param py2 剑尖端在平面内的 u 分量
-     * @param hw  刃半宽
-     * @param a1  柄端 alpha
-     * @param a2  尖端 alpha
-     */
+    // 展开方向取法阵的平面基，不用世界 X/Z：法阵能朝任意水平方向，用世界轴在某些朝向下会退化成一条线
     private static void bladeQuad(BufferBuilder b, Matrix4f m,
                                   float cx, float cy, float cz,
                                   float ux, float uy, float uz,
@@ -823,19 +495,15 @@ public final class CarianRetaliationRenderer {
         if (a1 <= 0.002f && a2 <= 0.002f) {
             return;
         }
-        // 面 1：在法阵平面内沿垂直于剑身的方向展开
         planeLine(b, m, cx, cy, cz, ux, uy, uz, wx, wy, wz, px1, py1, px2, py2, hw, col, a1, a2);
 
-        // 面 2：沿法阵平面法线（持有者朝向）展开
         float r = col[0], g = col[1], bl = col[2];
-        // 剑身两端的世界坐标（平面内 → 三维）
         float sx1 = cx + wx * (float) px1 + ux * (float) py1;
         float sy1 = cy + wy * (float) px1 + uy * (float) py1;
         float sz1 = cz + wz * (float) px1 + uz * (float) py1;
         float sx2 = cx + wx * (float) px2 + ux * (float) py2;
         float sy2 = cy + wy * (float) px2 + uy * (float) py2;
         float sz2 = cz + wz * (float) px2 + uz * (float) py2;
-        // 沿法线（朝向）偏移半宽。朝向是水平单位向量，故 y 分量为 0
         float ox = fwdX * (float) hw;
         float oz = fwdZ * (float) hw;
 
@@ -848,11 +516,6 @@ public final class CarianRetaliationRenderer {
         b.vertex(m, sx2 - ox, sy2, sz2 - oz).color(r, g, bl, a2).endVertex();
     }
 
-    /**
-     * 面向相机的小菱形光点：中心最亮、四角渐隐。
-     * <p>仅 12 顶点，不参与分段缩放；是否绘制由调用方按保留阈值决定。</p>
-     * <p>角点内联为标量，零分配（做法与 {@code AoeEffectRenderer} v7 同源）。</p>
-     */
     private static void billboardDiamond(BufferBuilder b, Matrix4f m,
                                          float cx, float cy, float cz, float size,
                                          float[] col, float alpha) {
@@ -867,7 +530,6 @@ public final class CarianRetaliationRenderer {
         float upy = VisualBatch.upY() * size;
         float upz = VisualBatch.upZ() * size;
 
-        // 四个角点：上、右、下、左（相机平面内）
         float p0x = cx + upx, p0y = cy + upy, p0z = cz + upz;
         float p1x = cx + rx, p1y = cy + ry, p1z = cz + rz;
         float p2x = cx - upx, p2y = cy - upy, p2z = cz - upz;
@@ -879,9 +541,6 @@ public final class CarianRetaliationRenderer {
         diamondTri(b, m, cx, cy, cz, p3x, p3y, p3z, p0x, p0y, p0z, r, g, bl, alpha);
     }
 
-    /**
-     * 菱形光点的一瓣三角形：中心不透明，两个外角渐隐为 0。
-     */
     private static void diamondTri(BufferBuilder b, Matrix4f m,
                                    float cx, float cy, float cz,
                                    float ax, float ay, float az,
@@ -892,9 +551,6 @@ public final class CarianRetaliationRenderer {
         b.vertex(m, bx, by, bz).color(r, g, bl, 0f).endVertex();
     }
 
-    // ==================== 数学辅助 ====================
-
-    /** 缓出（cubic）。 */
     private static float easeOutCubic(float t) {
         float inv = 1f - t;
         return 1f - inv * inv * inv;

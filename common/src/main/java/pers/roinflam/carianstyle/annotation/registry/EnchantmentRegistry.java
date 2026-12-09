@@ -14,27 +14,14 @@ import pers.roinflam.carianstyle.utils.util.LogUtil;
 import java.lang.reflect.Constructor;
 import java.util.*;
 
-/**
- * 附魔注册管理器
- * 照构建时生成的附魔清单建对象并声明注册
- *
- * @author RoinFlam
- * @version 3.0
- */
 public class EnchantmentRegistry {
 
     private static final Map<String, Enchantment> REGISTERED_ENCHANTMENTS = new HashMap<>();
     private static final Map<Class<?>, Enchantment> CLASS_TO_INSTANCE = new HashMap<>();
     private static final List<EnchantmentRegistration> ALL_REGISTRATIONS = new ArrayList<>();
 
-    /**
-     * 照构建时生成的附魔清单建立并注册所有附魔。
-     * <p>
-     * 清单由构建从编译输出里收集带 {@link AutoRegisterEnchantment} 的类，按类名排好序；缺文件、格式不对直接抛异常。
-     * 注册顺序就是清单顺序，附魔的数字 id 跟着它走（存档和网络都按字符串 id，不受影响）。
-     * 要在平台的注册时机之前调完。
-     * </p>
-     */
+    // 清单在构建时按类名排好序，注册顺序跟着它；存档和网络都按字符串 id，顺序不影响。
+    // 要在平台的注册时机之前调完。
     public static void loadFromIndex() {
         LogUtil.info("卡利亚式附魔 - 开始按附魔清单注册附魔");
         long startTime = System.currentTimeMillis();
@@ -51,16 +38,13 @@ public class EnchantmentRegistry {
                 try {
                     LogUtil.debug("卡利亚式附魔 - 处理类：%s", className);
 
-                    // 加载类
                     Class<?> clazz = Class.forName(className);
 
-                    // 检查是否是EnchantmentBase的子类
                     if (!EnchantmentBase.class.isAssignableFrom(clazz)) {
                         LogUtil.warn("卡利亚式附魔 - 类 %s 不是EnchantmentBase的子类", className);
                         continue;
                     }
 
-                    // 检查是否是抽象类或接口
                     if (clazz.isInterface() || java.lang.reflect.Modifier.isAbstract(clazz.getModifiers())) {
                         LogUtil.warn("卡利亚式附魔 - 类 %s 是抽象类或接口", className);
                         continue;
@@ -90,12 +74,6 @@ public class EnchantmentRegistry {
         }
     }
 
-    /**
-     * 注册单个附魔类
-     *
-     * @param enchantmentClass 附魔类
-     * @return 是否注册成功
-     */
     private static boolean registerSingle(@NotNull Class<? extends EnchantmentBase> enchantmentClass) {
         try {
             AutoRegisterEnchantment annotation = enchantmentClass.getAnnotation(AutoRegisterEnchantment.class);
@@ -106,24 +84,18 @@ public class EnchantmentRegistry {
 
             LogUtil.debug("卡利亚式附魔 - 正在注册：%s", annotation.id());
 
-            // 解析 EnchantmentCategory
             EnchantmentCategory category = resolveEnchantmentCategory(annotation);
 
-            // 使用正确的 EnchantmentCategory 创建附魔实例
             Enchantment enchantment = createEnchantmentInstance(enchantmentClass, annotation, category);
 
-            // 通过 DeferredRegister 注册到游戏
             CarianStyleEnchantments.registerEnchantment(annotation.id(), enchantment);
 
-            // 存储到本地缓存（用于查询）
             REGISTERED_ENCHANTMENTS.put(annotation.id(), enchantment);
             CLASS_TO_INSTANCE.put(enchantmentClass, enchantment);
 
-            // 创建注册信息
             EnchantmentRegistration registration = new EnchantmentRegistration(enchantmentClass, enchantment, annotation);
             ALL_REGISTRATIONS.add(registration);
 
-            // 添加到分类列表
             addToCategory(registration);
 
             LogUtil.debug("卡利亚式附魔 - %s 注册成功", annotation.id());
@@ -136,20 +108,9 @@ public class EnchantmentRegistry {
         }
     }
 
-    /**
-     * 解析注解中的 EnchantmentCategory
-     * <p>
-     * 优先使用 customType，如果为空则使用 type
-     * </p>
-     *
-     * @param annotation 附魔注解
-     * @return 解析后的 EnchantmentCategory
-     * @throws IllegalArgumentException 如果 customType 无效
-     */
     private static EnchantmentCategory resolveEnchantmentCategory(@NotNull AutoRegisterEnchantment annotation) {
         String customType = annotation.customType();
 
-        // 情况1：使用了自定义类型（customType 不为空）
         if (customType != null && !customType.isEmpty()) {
             EnchantmentCategory category = CarianStyleEnchantments.getCustomEnchantmentCategory(customType);
 
@@ -165,48 +126,30 @@ public class EnchantmentRegistry {
             return category;
         }
 
-        // 情况2：使用原版类型（customType 为空）
         EnchantmentCategory category = annotation.type().vanilla();
         LogUtil.debug("卡利亚式附魔 - 使用原版类型：%s", category);
         return category;
     }
 
-    /**
-     * 创建附魔实例
-     * <p>
-     * 尝试多种构造函数签名以兼容不同的附魔类实现
-     * </p>
-     *
-     * @param enchantmentClass 附魔类
-     * @param annotation 附魔注解
-     * @param category 附魔类型
-     * @return 附魔实例
-     * @throws Exception 如果创建失败
-     */
     private static Enchantment createEnchantmentInstance(
             @NotNull Class<? extends EnchantmentBase> enchantmentClass,
             @NotNull AutoRegisterEnchantment annotation,
             @NotNull EnchantmentCategory category
     ) throws Exception {
 
-        // 尝试1：无参构造函数（最常见）
         try {
             Constructor<? extends EnchantmentBase> constructor = enchantmentClass.getDeclaredConstructor();
             constructor.setAccessible(true);
             Enchantment enchantment = constructor.newInstance();
 
-            // 如果附魔类支持后期设置 category，这里可以调用
-            // 目前使用构造函数中硬编码的方式，所以这里不做处理
             LogUtil.debug("卡利亚式附魔 - 使用无参构造函数创建：%s", enchantmentClass.getSimpleName());
 
             return enchantment;
 
         } catch (NoSuchMethodException e) {
-            // 没有无参构造函数，尝试其他方式
             LogUtil.debug("卡利亚式附魔 - 类 %s 没有无参构造函数，尝试其他构造函数", enchantmentClass.getSimpleName());
         }
 
-        // 尝试2：(EnchantmentCategory, EquipmentSlot[]) 构造函数
         try {
             Constructor<? extends EnchantmentBase> constructor = enchantmentClass.getDeclaredConstructor(
                     EnchantmentCategory.class,
@@ -226,7 +169,6 @@ public class EnchantmentRegistry {
             return enchantment;
 
         } catch (NoSuchMethodException e) {
-            // 没有找到合适的构造函数
             throw new IllegalStateException(
                     String.format("附魔类 %s 必须提供以下构造函数之一：\n" +
                                     "1. 无参构造函数\n" +
@@ -236,11 +178,6 @@ public class EnchantmentRegistry {
         }
     }
 
-    /**
-     * 将附魔添加到对应分类列表
-     *
-     * @param registration 附魔注册信息
-     */
     private static void addToCategory(@NotNull EnchantmentRegistration registration) {
         pers.roinflam.carianstyle.annotation.EnchantmentCategory category = registration.annotation.category();
         Enchantment enchantment = registration.enchantment;
@@ -263,41 +200,21 @@ public class EnchantmentRegistry {
         }
     }
 
-    /**
-     * 通过附魔ID获取附魔实例
-     *
-     * @param id 附魔ID
-     * @return 附魔实例，不存在则返回null
-     */
     @Nullable
     public static Enchantment getEnchantment(@NotNull String id) {
         return REGISTERED_ENCHANTMENTS.get(id);
     }
 
-    /**
-     * 通过附魔类获取附魔实例
-     *
-     * @param clazz 附魔类
-     * @return 附魔实例，不存在则返回null
-     */
     @Nullable
     public static Enchantment getEnchantmentByClass(@NotNull Class<? extends EnchantmentBase> clazz) {
         return CLASS_TO_INSTANCE.get(clazz);
     }
 
-    /**
-     * 获取所有已注册的附魔ID
-     *
-     * @return 不可修改的附魔ID集合
-     */
     @NotNull
     public static Set<String> getAllEnchantmentIds() {
         return Collections.unmodifiableSet(REGISTERED_ENCHANTMENTS.keySet());
     }
 
-    /**
-     * 附魔注册信息
-     */
     private static class EnchantmentRegistration {
         final Class<?> enchantmentClass;
         final Enchantment enchantment;

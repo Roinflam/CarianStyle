@@ -12,14 +12,6 @@ import pers.roinflam.carianstyle.config.ConfigLoader;
 import javax.annotation.Nonnull;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 
-/**
- * 黄金树庇护药水效果
- * <p>
- * 效果：
- * - 非生物来源的伤害(环境伤害)减免20%×(等级+1)，最高100%
- * - 不对绝对伤害生效
- * </p>
- */
 @EventBusSubscriber
 public class MobEffectProtectionOfTheErdtree extends IconBase {
 
@@ -27,11 +19,6 @@ public class MobEffectProtectionOfTheErdtree extends IconBase {
         super(isBadEffectIn ? MobEffectCategory.HARMFUL : MobEffectCategory.BENEFICIAL, liquidColorIn);
     }
 
-    /**
-     * 处理环境伤害减免
-     *
-     * @param evt 伤害事件
-     */
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onLivingDamage(@Nonnull LivingDamageEvent evt) {
         if (evt.getEntity().level().isClientSide) {
@@ -40,12 +27,10 @@ public class MobEffectProtectionOfTheErdtree extends IconBase {
 
         DamageSource damageSource = evt.getSource();
 
-        // 排除创造模式伤害、绝对伤害
         if (damageSource.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             return;
         }
 
-        // 排除生物来源伤害
         if (damageSource.getEntity() instanceof LivingEntity) {
             return;
         }

@@ -29,13 +29,6 @@ import pers.roinflam.carianstyle.utils.util.EntityLivingUtil;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 import pers.roinflam.carianstyle.event.LivingTickEvent;
 
-/**
- * 连射附魔
- * <p>v2.2：ProjectileImpact射手+LivingTickEvent入口接入怪物附魔触发开关</p>
- *
- * @author RoinFlam
- * @version 2.2
- */
 @AutoRegisterEnchantment(
         id = "continuous_shooting",
         category = pers.roinflam.carianstyle.annotation.EnchantmentCategory.COMBAT_SKILL,
@@ -46,26 +39,14 @@ import pers.roinflam.carianstyle.event.LivingTickEvent;
 @EventBusSubscriber
 public class EnchantmentContinuousShooting extends EnchantmentBase {
 
-    // ==================== 可调数值（config/carianstyle/enchantment_values.json）====================
-    // 句柄存为 static final，读取时是一次字段访问，可安全用在伤害/tick 路径上。
-    // 修改数值后请自行同步修改语言文件中的 enchantment.carianstyle.continuous_shooting.desc，
-    //   否则玩家看到的描述会与实际效果不符。
+    // 改了这里的默认值要一起改语言文件里的 enchantment.carianstyle.continuous_shooting.desc，描述里的数是写死的
 
-    /** 本附魔在数值配置文件中的分组键 */
     private static final String VALUE_ID = "continuous_shooting";
 
-    /**
-     * 连射箭矢的伤害倍率
-     * <p>默认 0.5，允许范围 0.0 ~ 5.0。</p>
-     */
     private static final EnchantmentValues.Handle ARROW_DAMAGE_MULTIPLIER =
             EnchantmentValues.define(VALUE_ID, "arrow_damage_multiplier",
                     0.5D, 0.0D, 5.0D);
 
-    /**
-     * 每次触发额外射出的箭矢数
-     * <p>默认 4，允许范围 1 ~ 32。</p>
-     */
     private static final EnchantmentValues.Handle EXTRA_ARROWS =
             EnchantmentValues.define(VALUE_ID, "extra_arrows",
                     4, 1, 32);
@@ -106,7 +87,6 @@ public class EnchantmentContinuousShooting extends EnchantmentBase {
             return;
         }
 
-        // v2.2：怪物附魔触发开关（射手视角）
         if (EnchantmentEventHandler.shouldBlockMobTrigger(shooter, false)) return;
 
         Enchantment continuousShooting = getCachedEnchantment();
@@ -134,7 +114,6 @@ public class EnchantmentContinuousShooting extends EnchantmentBase {
             return;
         }
 
-        // v2.2：怪物附魔触发开关（持有者视角，加速拉弓）
         if (EnchantmentEventHandler.shouldBlockMobTrigger(entity, false)) return;
 
         ItemStack heldItem = entity.getItemInHand(entity.getUsedItemHand());

@@ -5,12 +5,7 @@ import net.minecraft.client.gui.GuiGraphics;
 
 import javax.annotation.Nonnull;
 
-/**
- * 打开百科时的「月出」：夜色里一轮朔月从湖岸线后升起、边升边盈，盈到所选附魔的月相那一下月晕外扩、夜色褪去，
- * 月光沿湖面由远到近铺下来，再顺着书缝把书照出来；最后大月逐档收拢，落回卷首的月盒，月相不再变
- * （开关页没有月盒：湖上露出满月时落到那一轮上，露不出就淡掉）。
- * 时间轴全按打开后的真实毫秒算，帧率高低只影响细腻程度，不影响快慢。
- */
+// 时间轴全按打开后的真实毫秒算，帧率高低只影响细腻程度，不影响快慢
 final class MoonriseIntro {
 
     // 各段时间点按先后接着走，挪动一个要顺着把后面的一起挪
@@ -29,7 +24,7 @@ final class MoonriseIntro {
     /** 光路、光尘、书页压暗都在这之前收完；指针走位跟卷首自己的时序，可能比这稍晚 */
     static final int END = 2100;
 
-    /** 大月的几档尺寸，从大往小逐档换着收拢；80 和 48 就是卷首那两号。每一档都得有同尺寸的月相和月晕贴图 */
+    // 80 和 48 就是卷首那两号；每一档都得有同尺寸的月相和月晕贴图
     private static final int[] SIZES = {128, 112, 96, 80, 64, 48};
     private static final int NIGHT = 0xFF02040D;
     /** moonpre_* 里蛾眉之前的几帧（朔到细牙），只有开场用 */
@@ -56,7 +51,6 @@ final class MoonriseIntro {
         return start;
     }
 
-    /** 大月盈到哪一帧为止（卷首那一轮的月相） */
     void aim(int frame) {
         target = Math.max(0, Math.min(MoonDisc.FRAMES - 1, frame));
     }
@@ -110,7 +104,6 @@ final class MoonriseIntro {
         return 0.7f * (1f - clamp((e - UNFOLD_AT) / (float) (UNFOLD_DUR + 260)));
     }
 
-    /** 能放下的最大一档：升到顶时上沿离屏幕顶至少 3 像素 */
     static int bigSize(int n, int hzy) {
         for (int s : SIZES) {
             if (s >= n && hzy - 5 - s >= 3) {
@@ -149,7 +142,6 @@ final class MoonriseIntro {
         g.fill(0, 0, gw, gh, UiTheme.withAlpha(0xFFEEF3FF, 0.16f * weight() * k * k));
     }
 
-    /** 月光路：从岸线往近处一段段点亮，亮一下再落到四成，最后整条淡掉（画里本来那条光路留着） */
     void renderPath(@Nonnull GuiGraphics g, long e, int cx, int hzy, int bottom) {
         if (e < PATH_AT || e >= END) {
             return;
@@ -205,7 +197,6 @@ final class MoonriseIntro {
         g.pose().popPose();
     }
 
-    /** 照亮的两道前沿：外沿一像素亮线，往里四像素退下去 */
     void renderEdges(@Nonnull GuiGraphics g, long e, int left, int right, int top, int bottom) {
         float p = reveal(e);
         if (p <= 0f || p >= 1f) {
@@ -233,10 +224,7 @@ final class MoonriseIntro {
         g.pose().popPose();
     }
 
-    /**
-     * 大月：升起、盈到位时的月晕外扩和光尘、收拢。收拢的锚点是月盒的下沿正中，
-     * 所以大月和卷首月亮共用一条月心竖线，逐档换小就是「落进」月盒。
-     */
+    // 收拢的锚点是月盒的下沿正中，大月和卷首月亮共用一条月心竖线，逐档换小就是落进月盒
     void renderMoon(@Nonnull GuiGraphics g, long e, int cx, int hzy, int n, int big, int tint, boolean fade) {
         if (e < RISE_AT || e >= LAND_AT) {
             return;
@@ -253,7 +241,6 @@ final class MoonriseIntro {
             int y0 = hzy - big / 2 + radius(big);
             int y1 = hzy - 5 - big;
             y = Math.round(y0 + (y1 - y0) * s);
-            // 朔、三帧细牙，再接卷首那套月相直到目标帧；最后一帧占最后一段，到顶前已经盈到位
             int steps = PRE + target;
             int k = Math.min(steps, (int) Math.floor(wax(e) * (steps + 1)));
             pre = k < PRE;

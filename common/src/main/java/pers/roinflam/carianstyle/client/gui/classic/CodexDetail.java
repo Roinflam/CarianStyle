@@ -24,79 +24,27 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * 百科右栏：单个附魔的详情。
- *
- * <h3>两遍绘制的原因</h3>
- * <p>
- * 详情内容高度不固定（描述长度、适用物品数量、冲突数量、数值条目数都不一样），
- * 而滚动条需要知道内容总高度。这里的做法是：绘制过程中<b>累加</b> y 偏移，
- * 一遍下来既画完了也算出了总高，下一帧的滚动条就用上一帧算出的高度。
- * 内容在两帧之间不会变，所以看不出差异；比预先算一遍再画一遍省掉一半开销。
- * </p>
- *
- * <h3>冲突跳转</h3>
- * <p>
- * 冲突附魔画成可点击的徽章。命中区域在绘制时记入 {@link #conflictHits}，
- * {@link #mouseClicked} 直接查这张表——不需要在点击时重新推算布局，
- * 也就不会出现「画的位置和点的位置对不上」这种经典 GUI bug。
- * </p>
- *
- * @author RoinFlam
- * @version 1.0
- */
+// 滚动条用上一帧画的时候累加出的内容高度：内容两帧之间不变，省掉先算一遍再画一遍。
+// 冲突徽章的命中区域在画的时候记下，点击直接查表，不重新推算布局，画的位置和点的位置才对得上。
 public final class CodexDetail {
 
-    /** 内容左右内边距 */
     private static final int PADDING = 10;
 
-    /** 当前展示的附魔 */
     private EnchantmentMeta meta;
 
-    /** 界面的放入物品筛选，见 {@link #setFilter} */
     @Nullable
     private ItemFilter filter;
 
-    /** 滚动偏移 */
     private int scroll;
 
-    /** 上一帧算出的内容总高度 */
     private int contentHeight;
 
-    /** 本帧记录的冲突徽章命中区域 */
     private final List<HitBox> conflictHits = new ArrayList<>();
 
-    /**
-     * 描述的观看偏好，<b>跨附魔保持</b>。
-     *
-     * <h3>为什么要记住</h3>
-     * <p>
-     * 首次打开落在最高级：多数人点开一个附魔，想知道的是「练满了什么样」。
-     * </p>
-     * <p>
-     * 但确实有一类人是冲着公式来的——平衡数值的服主、跨附魔比强度的、写攻略的。
-     * 对他们来说公式才是完整信息，代入某一级只是它的一个投影。
-     * 早先这个字段在每次 {@link #setMeta} 时都被重置回最高级，
-     * 于是这些人每点开一个新附魔就要再点一次「公式」，翻十个附魔点十次。
-     * </p>
-     * <p>
-     * 做成静态字段之后，选择会一直跟着走，直到本人改回去为止。
-     * </p>
-     */
+    // 跨附魔保持：冲着公式来的人不然每点开一个附魔都要再点一次「公式」。
+    // MAX_VALUE 表示跟着各自的最高级，首次打开自然落到各自的上限。
     private static int viewLevel = Integer.MAX_VALUE;
 
-    /**
-     * 把观看偏好收拢到当前附魔的合法范围。
-     * <p>
-     * 偏好是全局的，而各附魔的最高等级不同：在最高 V 级的附魔上选了 V，
-     * 切到最高只有 III 级的附魔时得降到 III，否则会显示一个它根本达不到的等级。
-     * 用 {@link Integer#MAX_VALUE} 作为「跟随最高级」的初始值，
-     * 这样首次打开会自然落到各自的上限，而不需要额外一个布尔标志。
-     * </p>
-     *
-     * @param meta 当前附魔
-     * @return 收拢后的等级
-     */
     private static int clampViewLevel(@Nonnull EnchantmentMeta meta) {
         // 只有一级时忽略偏好，直接按 1 级代入——公式档对它没有意义，
         // 显示「持续[附魔等级]×20秒」不如直接显示「持续20秒」
@@ -109,54 +57,25 @@ public final class CodexDetail {
         return Math.max(1, Math.min(viewLevel, meta.getMaxLevel()));
     }
 
-    /** 本帧记录的等级选择条命中区域，元素为 {x, y, w, h, level} */
+    // 元素是 {x, y, w, h, level}
     private final List<int[]> levelHits = new ArrayList<>();
 
-    /** 上次切换附魔的时刻，用于内容淡入 */
     private long switchedAt;
 
-    /** 描述排版结果缓存的键：附魔 id + 观看等级 + 可用宽度，三者不变结果就不变 */
     private String layoutKey;
 
-    /**
-     * 已排好版的描述行。
-     *
-     * <h3>为什么必须缓存</h3>
-     * <p>
-     * {@code render} 每帧调用一次，而排版要把一百多字分词、逐词测宽、
-     * 再为每个片段建一个 {@code Component}——一次约一百多个短命对象。
-     * 不缓存的话 60fps 下每秒制造近万个对象扔给 GC。
-     * </p>
-     * <p>
-     * 帧率不会因此掉下来，但这属于每帧重算一份根本不会变的东西，
-     * 白烧 CPU 和内存带宽，而修它只要三行。
-     * </p>
-     */
+    // render 每帧都调，排版一次要建上百个短命对象，不缓存的话 60fps 下每秒近万个扔给 GC
     private List<DescriptionText.Line> layoutCache = Collections.emptyList();
 
-    // 布局区域
     private int x;
     private int y;
     private int width;
     private int height;
 
-    /**
-     * 接上界面的放入物品筛选。启用时详情最上方多一张「对这件物品怎么样」的卡片。
-     *
-     * @param filter 筛选；null 表示不显示卡片
-     */
     public void setFilter(@Nullable ItemFilter filter) {
         this.filter = filter;
     }
 
-    /**
-     * 设置布局区域。
-     *
-     * @param x      左
-     * @param y      上
-     * @param width  宽
-     * @param height 高
-     */
     public void setBounds(int x, int y, int width, int height) {
         this.x = x;
         this.y = y;
@@ -164,31 +83,14 @@ public final class CodexDetail {
         this.height = height;
     }
 
-    /**
-     * 切换展示的附魔，并把滚动位置复位。
-     *
-     * @param meta 元数据，可为 null（显示空态）
-     */
     public void setMeta(@Nullable EnchantmentMeta meta) {
         this.meta = meta;
         this.scroll = 0;
-        // 观看偏好不在这里改写。
-        //
-        // 早先这里写的是 viewLevel = clampViewLevel(meta)，看着像「收拢一下」，
-        // 实际是把偏好钉死了：先看一个最高 III 级的附魔，MAX_VALUE 就被覆盖成 3，
-        // 之后再看最高 V 级的附魔也只显示到 III，而且再也回不去「跟随最高级」。
-        // 收拢只在读取时做，字段本身始终保存玩家的原始选择。
+        // 观看偏好不在这里改写：收拢只在读取时做，字段始终存玩家的原始选择。
+        // 在这里收拢的话，看过一个最高 III 级的附魔 MAX_VALUE 就被覆盖成 3，再也回不去跟随最高级。
         this.switchedAt = System.currentTimeMillis();
     }
 
-    /**
-     * 绘制详情。
-     *
-     * @param g      绘制上下文
-     * @param font   字体
-     * @param mouseX 鼠标 X
-     * @param mouseY 鼠标 Y
-     */
     public void render(@Nonnull GuiGraphics g, @Nonnull Font font, int mouseX, int mouseY) {
         UiTheme.panel(g, x, y, width, height, UiTheme.PANEL);
         UiTheme.corners(g, x, y, width, height, 8, UiTheme.tint());
@@ -238,24 +140,10 @@ public final class CodexDetail {
         UiTheme.scrollbar(g, x + width - 4, y + 1, height - 2, contentHeight, scroll);
     }
 
-    /**
-     * 标题区：名称 + 分组徽章 + 稀有度徽章 + 特性徽章。
-     *
-     * @param g          绘制上下文
-     * @param font       字体
-     * @param cursorY    当前纵坐标
-     * @param innerWidth 内容宽度
-     * @return 绘制后的纵坐标
-     */
     private int renderTitle(@Nonnull GuiGraphics g, @Nonnull Font font, int cursorY, int innerWidth) {
         int left = x + PADDING;
 
-        // 标题行：左侧附魔名，右侧注册 ID
-        //
-        // ID 原本单独占一行、字号与标题相同，看起来像个副标题——可它是给
-        // enchantment_values.json 和 uninstallEnchantment 用的机器名，不是名字的一部分。
-        // 现在压到同一行的右端并加上「ID」前缀：需要它的人一眼能抄走，
-        // 不需要它的人视线会直接掠过去。
+        // id 是给 enchantment_values.json 和 uninstallEnchantment 用的机器名，不是名字的一部分，所以压到标题行右端
         g.drawString(font, meta.getDisplayName(), left, cursorY, UiTheme.tint(), false);
         DetailSections.idChip(g, font, meta.getId(), left, cursorY, innerWidth,
                 left + font.width(meta.getDisplayName()) + 16);
@@ -264,8 +152,7 @@ public final class CodexDetail {
         int badgeX = left;
         badgeX += UiTheme.badge(g, font, meta.getTheme().getDisplayName(), badgeX, cursorY,
                 meta.getTheme().getAccentColor(), false);
-        // 稀有度徽章用稀有度自己的颜色，与列表右侧的圆点对得上；
-        // 原来一律用 TEXT（白），三个档位看起来完全一样，等于白占一格
+        // 稀有度徽章用稀有度自己的颜色，和列表右侧的圆点对得上
         badgeX += UiTheme.badge(g, font,
                 Component.translatable("carianstyle.codex.rarity."
                         + meta.getRarity().name().toLowerCase(Locale.ROOT)),
@@ -284,11 +171,6 @@ public final class CodexDetail {
         return cursorY + 9;
     }
 
-    /**
-     * 当前附魔的稀有度颜色（与列表右侧圆点同一套）。
-     *
-     * @return ARGB 颜色
-     */
     private int rarityColor() {
         switch (meta.getRarity()) {
             case VERY_RARE:
@@ -301,23 +183,10 @@ public final class CodexDetail {
         }
     }
 
-    /**
-     * 描述区：语言文件里的 {@code .desc} 文本，按面板宽度自动换行。
-     *
-     * @param g          绘制上下文
-     * @param font       字体
-     * @param cursorY    当前纵坐标
-     * @param innerWidth 内容宽度
-     * @return 绘制后的纵坐标
-     */
     private int renderDescription(@Nonnull GuiGraphics g, @Nonnull Font font,
                                   int cursorY, int innerWidth) {
         int left = x + PADDING;
 
-        // 等级选择条：公式 / I / II / ... / 最高级
-        //
-        // 描述里像「持续[附魔等级]×20秒」这样的式子，一段里能有五六处。
-        // 让玩家自己乘是不现实的——点一下等级，全部算好摆在这里。
         int maxLevel = meta.getMaxLevel();
 
         // 只有一级的附魔不显示等级条。
@@ -370,15 +239,6 @@ public final class CodexDetail {
         return cursorY + 6;
     }
 
-    /**
-     * 基础信息区：最大等级、装备槽位。
-     *
-     * @param g          绘制上下文
-     * @param font       字体
-     * @param cursorY    当前纵坐标
-     * @param innerWidth 内容宽度
-     * @return 绘制后的纵坐标
-     */
     private int renderBasics(@Nonnull GuiGraphics g, @Nonnull Font font,
                              int cursorY, int innerWidth) {
         int left = x + PADDING;
@@ -415,21 +275,6 @@ public final class CodexDetail {
         return cursorY + 8;
     }
 
-    /**
-     * 适用物品种类区。
-     * <p>
-     * 绘制交给 {@link DetailSections#itemTypes}——与「其他附魔」页共用同一段代码，
-     * 两边不会再出现「一边带字一边不带」这种分叉。本方法只负责算出种类名。
-     * </p>
-     *
-     * @param g          绘制上下文
-     * @param font       字体
-     * @param cursorY    当前纵坐标
-     * @param innerWidth 内容宽度
-     * @param mouseX     鼠标 X
-     * @param mouseY     鼠标 Y
-     * @return 绘制后的纵坐标
-     */
     private int renderItems(@Nonnull GuiGraphics g, @Nonnull Font font, int cursorY,
                             int innerWidth, int mouseX, int mouseY) {
         // 种类名取自注解的 type / customType；没登记翻译时回退到原始键，
@@ -443,27 +288,8 @@ public final class CodexDetail {
                 x + PADDING, cursorY, innerWidth);
     }
 
-    /**
-     * 获取方式区：这个附魔现在能怎么拿到。
-     *
-     * <h3>为什么必须跟着配置走</h3>
-     * <p>
-     * 「宝藏附魔」不是写死在附魔上的属性——{@code isTreasureVeryRaryEnchantment} 之类的开关
-     * 可以把整个稀有度档位一次性变成宝藏；{@code allowVillagerBookTrade} 决定它会不会
-     * 出现在图书管理员的交易里；{@code uninstallEnchantment} 更是能直接让它不存在。
-     * </p>
-     * <p>
-     * 也就是说同一个附魔在两台服务器上的获取途径可能完全不同。百科要是写死一句
-     * 「可从附魔台获得」，在把稀有档全调成宝藏的整合包里就是错的。
-     * 这里全部实时读当前配置，玩家看到的就是这台服务器的真实情况。
-     * </p>
-     *
-     * @param g          绘制上下文
-     * @param font       字体
-     * @param cursorY    当前纵坐标
-     * @param innerWidth 内容宽度
-     * @return 绘制后的纵坐标
-     */
+    // 宝藏与否、会不会出现在村民交易里、附魔还在不在，都由配置决定（isTreasureVeryRaryEnchantment、allowVillagerBookTrade、uninstallEnchantment），
+    // 同一个附魔在不同服务器上的获取途径可能完全不同，所以全部实时读当前配置，不写死。
     private int renderAcquisition(@Nonnull GuiGraphics g, @Nonnull Font font,
                                   int cursorY, int innerWidth) {
         int left = x + PADDING;
@@ -475,7 +301,6 @@ public final class CodexDetail {
         boolean disabled = enchantment instanceof EnchantmentBase base && base.isDisabled();
 
         if (disabled) {
-            // 被禁用时其余途径全部无意义，直接说明并收尾
             cursorY = bullet(g, font, Component.translatable("carianstyle.codex.acquire.disabled"),
                     left, cursorY, innerWidth, UiTheme.DANGER);
             return cursorY + 8;
@@ -510,11 +335,6 @@ public final class CodexDetail {
         return cursorY + 8;
     }
 
-    /**
-     * 解释这个附魔为什么是宝藏附魔。
-     *
-     * @return 说明文案；无法归因时返回 null
-     */
     @Nullable
     private Component reasonForTreasure() {
         switch (meta.getRarity()) {
@@ -543,27 +363,8 @@ public final class CodexDetail {
         return Component.translatable("carianstyle.codex.acquire.treasure_by_design");
     }
 
-    /**
-     * 附魔台数据区：抽取权重与等级消耗。
-     *
-     * <h3>权重为什么直接读附魔实例</h3>
-     * <p>
-     * 权重来自 {@code Enchantment.Rarity#getWeight()}，而本模组的 {@code EnchantmentBase}
-     * <b>覆写了 {@code getRarity()}</b>——{@code useVanillaRarityWeight} 关闭时它会返回
-     * 最高权重档。所以这里读到的就是附魔台实际用来抽取的那个值，
-     * 不需要在界面里再复刻一遍配置判断逻辑（复刻就意味着以后改配置要改两处）。
-     * </p>
-     * <p>
-     * 等级消耗同理：{@code getMinCost} / {@code getMaxCost} 内部已经乘过
-     * {@code enchantingDifficulty}，读出来就是当前难度下的真实数字。
-     * </p>
-     *
-     * @param g          绘制上下文
-     * @param font       字体
-     * @param cursorY    当前纵坐标
-     * @param innerWidth 内容宽度
-     * @return 绘制后的纵坐标
-     */
+    // 权重直接读附魔实例：EnchantmentBase 覆写了 getRarity()，读到的就是附魔台实际抽取用的值，不在界面里再复刻一遍配置判断。
+    // 等级消耗同理，getMinCost / getMaxCost 里已经乘过 enchantingDifficulty。
     private int renderEnchantingData(@Nonnull GuiGraphics g, @Nonnull Font font,
                                      int cursorY, int innerWidth) {
         int left = x + PADDING;
@@ -624,18 +425,6 @@ public final class CodexDetail {
         return cursorY + 8;
     }
 
-    /**
-     * 画一行带项目符号的文字，超宽自动换行。
-     *
-     * @param g          绘制上下文
-     * @param font       字体
-     * @param text       文字
-     * @param left       左边界
-     * @param cursorY    当前纵坐标
-     * @param innerWidth 可用宽度
-     * @param color      颜色
-     * @return 绘制后的纵坐标
-     */
     private int bullet(@Nonnull GuiGraphics g, @Nonnull Font font, @Nonnull Component text,
                        int left, int cursorY, int innerWidth, int color) {
         g.drawString(font, "\u2022", left + 1, cursorY, color, false);
@@ -646,17 +435,6 @@ public final class CodexDetail {
         return cursorY + 1;
     }
 
-    /**
-     * 冲突区：可点击跳转的徽章。
-     *
-     * @param g          绘制上下文
-     * @param font       字体
-     * @param cursorY    当前纵坐标
-     * @param innerWidth 内容宽度
-     * @param mouseX     鼠标 X
-     * @param mouseY     鼠标 Y
-     * @return 绘制后的纵坐标
-     */
     private int renderConflicts(@Nonnull GuiGraphics g, @Nonnull Font font, int cursorY,
                                 int innerWidth, int mouseX, int mouseY) {
         int left = x + PADDING;
@@ -673,10 +451,7 @@ public final class CodexDetail {
                     left, cursorY, innerWidth, UiTheme.TEXT_DIM) + 8;
         }
 
-        // 整类互斥折叠成一句。
-        //
-        // 战技之间是两两互斥的，逐个列出来就是 24 个徽章，把真正特殊的那几条冲突淹掉了。
-        // 折叠之后，下面的徽章区只剩「跨分类的冲突」，那才是需要玩家记住的信息。
+        // 整类互斥折叠成一句：战技两两互斥，逐个列出来是 24 个徽章，会把真正要记的跨分类冲突淹掉
         java.util.Set<String> sameGroup = new java.util.HashSet<>();
         if (meta.conflictsWithWholeGroup()) {
             cursorY = bullet(g, font, Component.translatable(
@@ -719,11 +494,8 @@ public final class CodexDetail {
             drewAny = true;
         }
 
-        // 原版 / 其它模组的附魔：现在「其他附魔」标签页收录了它们，所以同样可点击，
-        // 点了会切到那个标签页。用灰蓝色与本模组的红色徽章区分——
-        // 颜色不同是在提示「点下去会换页」，而不是单纯的分类色
-        // 按所属模组排序：原版最前，其余按模组显示名。
-        // 不排的话是注册表遍历顺序——那个顺序对玩家毫无意义，看着就是乱的
+        // 灰蓝色和本模组的红色徽章区分开，提示点下去会换到「其他附魔」页。
+        // 按所属模组排序，不排的话是注册表遍历顺序，看着是乱的。
         List<Enchantment> sortedForeign = new ArrayList<>(foreign);
         sortedForeign.sort((a, b) -> {
             ResourceLocation ka = BuiltInRegistries.ENCHANTMENT.getKey(a);
@@ -766,15 +538,6 @@ public final class CodexDetail {
         return cursorY + 8;
     }
 
-    /**
-     * 数值区：该附魔已接入数值配置的全部条目。
-     *
-     * @param g          绘制上下文
-     * @param font       字体
-     * @param cursorY    当前纵坐标
-     * @param innerWidth 内容宽度
-     * @return 绘制后的纵坐标
-     */
     private int renderValues(@Nonnull GuiGraphics g, @Nonnull Font font,
                              int cursorY, int innerWidth) {
         int left = x + PADDING;
@@ -812,7 +575,6 @@ public final class CodexDetail {
                     overridden ? UiTheme.WARN : UiTheme.TEXT, false);
             cursorY += font.lineHeight + 1;
 
-            // 第二行：默认值与允许范围。被改过时把默认值标出来，方便判断改了多少
             String detail = Component.translatable("carianstyle.codex.values.detail",
                     format(handle, handle.getDefaultValue()),
                     format(handle, handle.getMin()) + " ~ " + format(handle, handle.getMax())
@@ -833,51 +595,19 @@ public final class CodexDetail {
         return cursorY + 8;
     }
 
-    /**
-     * 取某项可调数值的显示名。
-     *
-     * <h3>为什么要专门做这件事</h3>
-     * <p>
-     * 句柄的键是给配置文件用的机器名（{@code damage_per_level}、{@code max_search_radius}），
-     * 直接摆在界面上等于让玩家自己去猜英文缩写的含义。
-     * </p>
-     * <p>
-     * 这里查语言键 {@code carianstyle.value.<附魔id>.<键>}，查得到就显示中文名。
-     * 用 {@link I18n#exists} 判断而不是比较翻译结果与键本身——后者在键名恰好等于译文时会误判，
-     * 而且要多做一次字符串比较。
-     * </p>
-     * <p>
-     * 查不到时回退到原始键：这既是新加数值忘记补翻译的兜底，也让玩家在界面上看到的名字
-     * 与配置文件里要改的那一行完全对得上。
-     * </p>
-     *
-     * @param handle 数值句柄
-     * @return 显示名
-     */
+    // 用 I18n.exists 判断，不拿译文和键比：键名恰好等于译文时会误判。
+    // 查不到就回退原始键，界面上的名字和配置文件里要改的那一行对得上。
     @Nonnull
     private Component valueName(@Nonnull EnchantmentValues.Handle handle) {
         String key = "carianstyle.value." + handle.getEnchantmentId() + "." + handle.getKey();
         return I18n.exists(key) ? Component.translatable(key) : Component.literal(handle.getKey());
     }
 
-    /**
-     * 按句柄的整数/浮点语义格式化数值。
-     *
-     * @param handle 句柄
-     * @param value  待格式化的值
-     * @return 文本
-     */
     @Nonnull
     private static String format(@Nonnull EnchantmentValues.Handle handle, double value) {
         return handle.isIntegral() ? String.valueOf(Math.round(value)) : trimDouble(value);
     }
 
-    /**
-     * 把浮点数格式化成不带多余零的短文本。
-     *
-     * @param value 数值
-     * @return 文本
-     */
     @Nonnull
     private static String trimDouble(double value) {
         if (value == Math.rint(value) && !Double.isInfinite(value)) {
@@ -886,13 +616,6 @@ public final class CodexDetail {
         return String.valueOf(value);
     }
 
-    /**
-     * 处理点击，用于冲突徽章跳转。
-     *
-     * @param mouseX 鼠标 X
-     * @param mouseY 鼠标 Y
-     * @return 被点中的冲突附魔 id；未命中时返回 null
-     */
     @Nullable
     public String mouseClicked(double mouseX, double mouseY) {
         if (!UiTheme.hit(mouseX, mouseY, x, y, width, height)) {
@@ -912,14 +635,6 @@ public final class CodexDetail {
         return null;
     }
 
-    /**
-     * 处理滚轮。
-     *
-     * @param mouseX 鼠标 X
-     * @param mouseY 鼠标 Y
-     * @param delta  滚轮增量
-     * @return 是否消费了本次事件
-     */
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (!UiTheme.hit(mouseX, mouseY, x, y, width, height)) {
             return false;
@@ -935,9 +650,6 @@ public final class CodexDetail {
         return true;
     }
 
-    /**
-     * 一个可点击区域。
-     */
     private static final class HitBox {
         private final int x;
         private final int y;

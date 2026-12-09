@@ -6,7 +6,6 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 import pers.roinflam.carianstyle.event.BlockEvent;
 
-/** {@link BlockEvent.BreakEvent} 的字段型实现：Fabric 侧的发出点和测试台直接 new。 */
 public final class BreakEventImpl extends BlockEvent.BreakEvent {
 
     private final LevelAccessor level;

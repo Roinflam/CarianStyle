@@ -17,65 +17,17 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 两个详情面板共用的区块绘制。
- *
- * <h3>为什么要抽出来</h3>
- * <p>
- * {@link CodexDetail}（本模组附魔）与 {@link ForeignDetail}（原版及其它模组附魔）
- * 各自实现了「适用物品种类」这一块。两份代码<b>几乎</b>一样——同样的标题、同样的图标网格、
- * 同样的脚注——但因为是分两次写的，缩进、间距、颜色、种类名画不画，都出现过不一致。
- * </p>
- * <p>
- * 每修一次都是「把 B 改成和 A 一样」，而下次给其中一边加东西时又会再分叉。
- * 问题不在于某一次改漏了，在于同一块界面存在两份实现。
- * </p>
- * <p>
- * 抽到这里之后，两边传入各自的数据、共用同一段绘制代码，
- * <b>它们不可能再长得不一样</b>。两边信息量的差异（本模组读注解、外部靠实测反推）
- * 收敛成了「传进来的 {@code categoryName} 不同」，仅此而已。
- * </p>
- *
- * @author RoinFlam
- * @version 1.0
- */
+// 两个详情面板共用的区块只留这一份画法，免得两边各写一份又长得不一样；两边信息量的差别只体现在传进来的 categoryName 上。
 public final class DetailSections {
 
-    /** 图标格子的边长（含间距） */
     private static final int ICON_STRIDE = 20;
 
-    /** 图标本身的边长 */
     private static final int ICON_SIZE = 18;
 
     private DetailSections() {
     }
 
-    /**
-     * 在标题行右端画注册 ID 的芯片。
-     *
-     * <h3>为什么做成芯片而不是一行小字</h3>
-     * <p>
-     * ID 最早是单独一行、字号与标题相同，看着像副标题；改成右端小字之后仍有点尴尬——
-     * 它和左边的附魔名在同一行同一种排版里，读起来像「名字的一部分」。
-     * </p>
-     * <p>
-     * 但它其实是<b>另一种东西</b>：给配置文件和命令用的机器名。
-     * 套一个深色底的胶囊之后，它在视觉上就从「文案」变成了「一段可以抄走的代码」，
-     * 不需要任何文字说明。
-     * </p>
-     * <p>
-     * 命名空间画得比路径更暗：{@code minecraft:} 那半截对读者几乎没有信息量，
-     * 真正要看的是冒号后面。
-     * </p>
-     *
-     * @param g          绘制上下文
-     * @param font       字体
-     * @param id         完整注册名；不含冒号时整体按路径处理
-     * @param left       内容左边界
-     * @param y          纵坐标
-     * @param innerWidth 可用宽度
-     * @param minLeft    芯片左边缘不得越过该坐标（避免压住标题）
-     */
+    // id 是给配置文件和命令用的机器名，套个深色胶囊和名字区分开；命名空间画得更暗，要看的是冒号后面
     public static void idChip(@Nonnull GuiGraphics g, @Nonnull Font font, @Nonnull String id,
                               int left, int y, int innerWidth, int minLeft) {
         int colon = id.indexOf(':');
@@ -102,18 +54,6 @@ public final class DetailSections {
         g.drawString(font, path, textX, y, UiTheme.TEXT_DIM, false);
     }
 
-    /**
-     * 绘制「适用物品种类」区块。
-     *
-     * @param g            绘制上下文
-     * @param font         字体
-     * @param categoryName 种类名；本模组取自注解，外部附魔由实测结果反推
-     * @param items        代表性物品
-     * @param left         内容左边界
-     * @param cursorY      当前纵坐标
-     * @param innerWidth   可用宽度
-     * @return 绘制后的纵坐标
-     */
     public static int itemTypes(@Nonnull GuiGraphics g, @Nonnull Font font,
                                 @Nonnull Component categoryName, @Nonnull List<Item> items,
                                 int left, int cursorY, int innerWidth) {
@@ -147,27 +87,7 @@ public final class DetailSections {
         return cursorY + 8;
     }
 
-    /**
-     * 放入物品后，在详情最上方画「这个附魔对这件东西怎么样」的结论卡片。
-     *
-     * <h3>为什么放在最上面</h3>
-     * <p>
-     * 玩家放物品进来就是为了问这一个问题，答案不该埋在描述和数值下面。
-     * 卡片边框用结论的颜色（绿 / 金 / 红 / 灰），不读字也能先看出个大概。
-     * </p>
-     * <p>
-     * 两个详情面板共用这一份，理由同 {@link #itemTypes}。
-     * </p>
-     *
-     * @param g           绘制上下文
-     * @param font        字体
-     * @param filter      放入物品筛选；未启用时不画
-     * @param enchantment 当前附魔
-     * @param left        内容左边界
-     * @param cursorY     当前纵坐标
-     * @param innerWidth  可用宽度
-     * @return 绘制后的纵坐标
-     */
+    // 放在详情最上面：玩家放物品进来就是要问这个，答案不能埋在描述和数值下面
     public static int fitCard(@Nonnull GuiGraphics g, @Nonnull Font font, @Nullable ItemFilter filter,
                               @Nonnull Enchantment enchantment, int left, int cursorY, int innerWidth) {
         if (filter == null || !filter.isActive()) {
@@ -291,12 +211,7 @@ public final class DetailSections {
         return cursorY + cardHeight + 10;
     }
 
-    /**
-     * 「可以附上」时说走哪条路。按这一件现在实际能走的路说，与列表行备注的判断一致。
-     *
-     * @param fit 判定结果（FITS 且能实际附上）
-     * @return 说明
-     */
+    // 按这一件现在实际能走的路说，和列表行的备注保持一致
     @Nonnull
     private static Component fitsText(@Nonnull ItemFit fit) {
         boolean table = fit.isViaTable() && !fit.isStackEnchanted();
@@ -316,14 +231,6 @@ public final class DetailSections {
                 : "carianstyle.codex.fit.card.fits.anvil");
     }
 
-    /**
-     * 「铁砧过于昂贵」的说明。
-     *
-     * @param filter      筛选（取累计惩罚、是否整组）
-     * @param fit         判定结果
-     * @param resultLevel 合完之后的等级
-     * @return 说明
-     */
     @Nonnull
     private static Component expensiveText(@Nonnull ItemFilter filter, @Nonnull ItemFit fit, int resultLevel) {
         if (filter.isStackMultiple()) {
@@ -333,12 +240,6 @@ public final class DetailSections {
                 filter.getBaseRepairCost(), UiTheme.roman(resultLevel), fit.getAnvilCost());
     }
 
-    /**
-     * 把挡路的附魔拼成一串「锋利 V、亡灵杀手 III」。
-     *
-     * @param fit 判定结果
-     * @return 拼好的名字
-     */
     @Nonnull
     private static Component blockerNames(@Nonnull ItemFit fit) {
         MutableComponent names = Component.empty();
@@ -355,7 +256,6 @@ public final class DetailSections {
             if (blocker.level != 1 || other.getMaxLevel() != 1) {
                 name.append(" ").append(UiTheme.roman(blocker.level));
             }
-            // 名字用正文亮色、诅咒用红色，从灰色的说明文字里跳出来
             int nameColor = (other.isCurse() ? UiTheme.DANGER : UiTheme.TEXT) & 0xFFFFFF;
             names.append(name.withStyle(style -> style.withColor(nameColor)));
         }

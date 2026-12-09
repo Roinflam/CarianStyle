@@ -27,36 +27,18 @@ import java.util.ArrayList;
 import java.util.List;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 
-/**
- * 火焰疗愈附魔
- * <p>v2.2：LivingAttack受击者视角入口接入怪物附魔触发开关</p>
- *
- * @version 2.2
- */
 @AutoRegisterEnchantment(id = "healing_by_fire", category = pers.roinflam.carianstyle.annotation.EnchantmentCategory.GENERAL, rarity = EnchantmentRarity.UNCOMMON, type = EnchantType.ARMOR, slots = {EnchantSlot.HEAD, EnchantSlot.CHEST, EnchantSlot.LEGS, EnchantSlot.FEET})
 @EventBusSubscriber
 public class EnchantmentHealingByFire extends EnchantmentBase {
 
-    // ==================== 可调数值（config/carianstyle/enchantment_values.json）====================
-    // 句柄存为 static final，读取时是一次字段访问，可安全用在伤害/tick 路径上。
-    // 修改数值后请自行同步修改语言文件中的 enchantment.carianstyle.healing_by_fire.desc，
-    //   否则玩家看到的描述会与实际效果不符。
+    // 改了这里的默认值要一起改语言文件里的 enchantment.carianstyle.healing_by_fire.desc，描述里的数是写死的
 
-    /** 本附魔在数值配置文件中的分组键 */
     private static final String VALUE_ID = "healing_by_fire";
 
-    /**
-     * 每级的触发概率（百分比）
-     * <p>默认 2.5，允许范围 0.0 ~ 100.0。</p>
-     */
     private static final EnchantmentValues.Handle CHANCE_PER_LEVEL =
             EnchantmentValues.define(VALUE_ID, "chance_per_level",
                     2.5D, 0.0D, 100.0D);
 
-    /**
-     * 触发时获得的伤害吸收占最大生命的比例
-     * <p>默认 0.1，允许范围 0.0 ~ 2.0。</p>
-     */
     private static final EnchantmentValues.Handle ABSORPTION_RATIO =
             EnchantmentValues.define(VALUE_ID, "absorption_ratio",
                     0.1D, 0.0D, 2.0D);
@@ -74,7 +56,6 @@ public class EnchantmentHealingByFire extends EnchantmentBase {
 
         LivingEntity victim = evt.getEntity();
 
-        // v2.2：怪物附魔触发开关（受击者视角）
         if (EnchantmentEventHandler.shouldBlockMobTrigger(victim, false)) return;
 
         if (victim.getRemainingFireTicks() <= 0) return;

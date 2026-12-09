@@ -11,14 +11,6 @@ import pers.roinflam.carianstyle.config.ConfigLoader;
 import javax.annotation.Nonnull;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 
-/**
- * 黄金誓约药水效果
- * <p>
- * 效果：
- * - 受到伤害时减免10%×(等级+1)，最高100%
- * - 造成伤害时增加15%×(等级+1)
- * </p>
- */
 @EventBusSubscriber
 public class MobEffectGoldenVow extends IconBase {
 
@@ -26,11 +18,6 @@ public class MobEffectGoldenVow extends IconBase {
         super(isBadEffectIn ? MobEffectCategory.HARMFUL : MobEffectCategory.BENEFICIAL, liquidColorIn);
     }
 
-    /**
-     * 处理伤害增减效果
-     *
-     * @param evt 受伤事件
-     */
     @SubscribeEvent
     public static void onLivingHurt(@Nonnull LivingHurtEvent evt) {
         if (evt.getEntity().level().isClientSide) {
@@ -44,7 +31,6 @@ public class MobEffectGoldenVow extends IconBase {
 
         LivingEntity victim = evt.getEntity();
 
-        // 受击者减伤
         if (victim.hasEffect(pers.roinflam.carianstyle.init.CarianStylePotion.GOLDEN_VOW.get())) {
             int amplifier = victim.getEffect(pers.roinflam.carianstyle.init.CarianStylePotion.GOLDEN_VOW.get()).getAmplifier();
             int level = ConfigLoader.capEffectLevel(amplifier + 1, ConfigLoader.goldenVowVictimMaxLevel);
@@ -52,7 +38,6 @@ public class MobEffectGoldenVow extends IconBase {
             evt.setAmount(evt.getAmount() * Math.max(0.0f, 1 - level * 0.1f));
         }
 
-        // 攻击者增伤
         if (damageSource.getEntity() instanceof LivingEntity) {
             LivingEntity attacker = (LivingEntity) damageSource.getEntity();
             if (attacker.hasEffect(pers.roinflam.carianstyle.init.CarianStylePotion.GOLDEN_VOW.get())) {

@@ -23,39 +23,23 @@ import pers.roinflam.carianstyle.tuning.EnchantmentValues;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 import pers.roinflam.carianstyle.event.PlayerTickEvent;
 
-/** 艾奥尼亚附魔 - 优化: LivingTickEvent -> PlayerTickEvent @version 2.1 */
 @AutoRegisterEnchantment(id = "aeonia", category = pers.roinflam.carianstyle.annotation.EnchantmentCategory.GENERAL, rarity = EnchantmentRarity.VERY_RARE, type = EnchantType.WEAPON, slots = {EnchantSlot.MAINHAND}, conflictsWith = {EnchantmentFireGivesPower.class, EnchantmentFireDevoured.class})
 @EventBusSubscriber
 public class EnchantmentAeonia extends EnchantmentBase {
 
-    // ==================== 可调数值（config/carianstyle/enchantment_values.json）====================
-    // 句柄存为 static final，读取时是一次字段访问，可安全用在伤害/tick 路径上。
-    // 修改数值后请自行同步修改语言文件中的 enchantment.carianstyle.aeonia.desc，
-    //   否则玩家看到的描述会与实际效果不符。
+    // 改了这里的默认值要一起改语言文件里的 enchantment.carianstyle.aeonia.desc，描述里的数是写死的
 
-    /** 本附魔在数值配置文件中的分组键 */
     private static final String VALUE_ID = "aeonia";
 
-    /**
-     * 命中时回复的最大生命占比
-     * <p>默认 0.1，允许范围 0.0 ~ 2.0。</p>
-     */
     private static final EnchantmentValues.Handle HEAL_RATIO =
             EnchantmentValues.define(VALUE_ID, "heal_ratio",
                     0.1D, 0.0D, 2.0D);
 
-    /**
-     * 自身腐败续期的结算间隔（tick）
-     * <p>默认 20，允许范围 1 ~ 600。</p>
-     */
     private static final EnchantmentValues.Handle TICK_INTERVAL =
             EnchantmentValues.define(VALUE_ID, "tick_interval",
                     20, 1, 600);
 
-    /**
-     * 每次续期施加的自身猩红腐败时长（tick，需略大于结算间隔）
-     * <p>默认 21，允许范围 1 ~ 600。</p>
-     */
+    // 要比 tick_interval 略长，不然两次续期之间会断一下
     private static final EnchantmentValues.Handle SELF_ROT_DURATION =
             EnchantmentValues.define(VALUE_ID, "self_rot_duration",
                     21, 1, 600);
@@ -73,7 +57,6 @@ public class EnchantmentAeonia extends EnchantmentBase {
         attacker.heal(attacker.getMaxHealth() * (float) HEAL_RATIO.get());
     }
 
-    /** 优化：从LivingTickEvent改为PlayerTickEvent */
     @SubscribeEvent
     public static void onPlayerTick(@NotNull PlayerTickEvent.Pre evt) {
         if (evt.getEntity().level().isClientSide) return;
@@ -83,7 +66,6 @@ public class EnchantmentAeonia extends EnchantmentBase {
         if (heldItem.isEmpty()) return;
         Enchantment aeonia = EnchantmentRegistry.getEnchantmentByClass(EnchantmentAeonia.class);
         if (aeonia == null) return;
-        // v-cache：走中央装备缓存，同一 tick 内与其它监听器共用一次扫描
         int level = EnchantmentEventHandler.mainHand(holder, aeonia);
         if (level > 0) holder.addEffect(new MobEffectInstance(CarianStylePotion.SCARLET_ROT.get(), SELF_ROT_DURATION.getInt(), 0));
     }

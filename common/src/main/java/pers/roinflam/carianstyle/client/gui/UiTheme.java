@@ -21,10 +21,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 百科界面的配色和基础画法：夜色深蓝底、银边玻璃页，装饰件都是 textures/gui/codex 下的像素贴图。
- * 坐标一律是界面像素，动效全部按 {@link #now()} 的真实毫秒算，不跟帧数走。
- */
+// 坐标一律是界面像素；动效全按 now() 的真实毫秒算，不跟帧数走
 public final class UiTheme {
 
     public static final int TEXT = 0xFFD3DCF5;
@@ -43,7 +40,6 @@ public final class UiTheme {
     public static final int ON = 0xFF8FE6A0;
     public static final int DANGER = 0xFFFF7F8C;
     public static final int WARN = 0xFFF4C264;
-    /** 辉石蓝：选中、聚焦、指针星 */
     public static final int ACCENT = 0xFF7FB4FF;
     public static final int SHADOW = 0xFF05081A;
     public static final int INK_DARK = 0xFF101842;
@@ -87,7 +83,6 @@ public final class UiTheme {
         return p >= 1f ? 1f : (float) Math.floor(p * n) / n;
     }
 
-    /** 来回呼吸：从 1 降到 lo 再回来，单程 periodMs，分 n 档 */
     public static float breathe(long time, float periodMs, int n, float lo) {
         float t = time / periodMs;
         int cycle = (int) Math.floor(t);
@@ -117,7 +112,6 @@ public final class UiTheme {
         return (a & 0xFF000000) | (r << 16) | (gg << 8) | bb;
     }
 
-    /** 稀有度对应的月相：本模组三档对蛾眉 / 上弦 / 满月，原版四档一档一张 */
     public static int phaseOf(@Nonnull CodexEntry entry) {
         // 放入物品后列表里的条目包了一层，要按原条目认档
         entry = ItemFilter.unwrap(entry);
@@ -146,7 +140,7 @@ public final class UiTheme {
         sprite(g, name, x, y, w, h, 0, 0, w, h, w, h);
     }
 
-    /** 从贴图 (u, v) 取 uw×vh 画成 w×h；uw 取负数就左右翻转 */
+    // uw 取负数就左右翻转
     public static void sprite(@Nonnull GuiGraphics g, @Nonnull String name, int x, int y, int w, int h,
                               float u, float v, int uw, int vh, int texW, int texH) {
         RenderSystem.enableBlend();
@@ -174,7 +168,6 @@ public final class UiTheme {
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
     }
 
-    /** 白图按颜色着色画（月晕、刻度环、星座） */
     public static void spriteTinted(@Nonnull GuiGraphics g, @Nonnull String name, int x, int y, int w, int h,
                                     float u, float v, int texW, int texH, int rgb, float alpha) {
         if (alpha <= 0f) {
@@ -193,7 +186,6 @@ public final class UiTheme {
         sprite(g, "const", x, y, 21, 11, u, 11, 21, 11, CONST_CELLS * 21, 22);
     }
 
-    /** 9×9 稀有度月相；满月另画一圈 15×15 淡月晕，haloAlpha 为 0 就不画 */
     public static void phase(@Nonnull GuiGraphics g, int phase, int x, int y, float alpha, float haloAlpha) {
         int p = Math.max(1, Math.min(4, phase));
         if (p == 4 && haloAlpha > 0f) {
@@ -224,7 +216,7 @@ public final class UiTheme {
         }
     }
 
-    /** 书页：外圈一道暗边，里面一道银边；glass 为 true 时铺玻璃底。四角另由 {@link #pageCorners} 压在内容上面 */
+    // 四角另由 pageCorners 压在内容上面
     public static void page(@Nonnull GuiGraphics g, int x, int y, int width, int height, boolean glass) {
         page(g, x, y, width, height, glass ? 1f : 0f);
     }
@@ -246,13 +238,11 @@ public final class UiTheme {
         sprite(g, "pcorner", r, b, 8, 8, 8, 8, -8, -8, 8, 8);
     }
 
-    /** 1 像素内描边的小牌（id 牌、标签、等级牌、冲突牌都是它） */
     public static void plate(@Nonnull GuiGraphics g, int x, int y, int width, int height, int fill, int edge) {
         g.fill(x, y, x + width, y + height, fill);
         border(g, x, y, width, height, edge);
     }
 
-    /** 分类 / 宝藏这类彩色标签，13 高，返回宽度 */
     public static int tag(@Nonnull GuiGraphics g, @Nonnull Font font, @Nonnull Component text,
                           int x, int y, int color) {
         int w = font.width(text) + 10;
@@ -261,7 +251,6 @@ public final class UiTheme {
         return w;
     }
 
-    /** 冲突小牌（红），返回宽度（不含间距） */
     public static int chip(@Nonnull GuiGraphics g, @Nonnull Font font, @Nonnull Component text,
                            int x, int y, boolean hovered) {
         int w = font.width(text) + 10;
@@ -283,10 +272,6 @@ public final class UiTheme {
         g.fill(x, y, x + width, y + 1, LINE);
     }
 
-    /**
-     * 银边按钮，高 14：上下各一道亮边和暗边，按下时字往下沉 1 像素。
-     * 宽度由调用方给（一般是字宽 + 14）。返回是否悬停。
-     */
     public static boolean button(@Nonnull GuiGraphics g, @Nonnull Font font, @Nonnull Component label,
                                  int x, int y, int width, int height,
                                  boolean enabled, int mouseX, int mouseY) {
@@ -316,7 +301,6 @@ public final class UiTheme {
         return font.width(label) + 14;
     }
 
-    /** 节头：分节星 + 银字 + 一道线 + 收尾小菱，高 10，返回下一行的 y（已含下面 3 像素） */
     public static int sectionHeader(@Nonnull GuiGraphics g, @Nonnull Font font,
                                     @Nonnull Component title, int x, int y, int innerWidth) {
         sprite(g, "orn", x, y + 1, 7, 7);
@@ -338,7 +322,6 @@ public final class UiTheme {
         return y + 13;
     }
 
-    /** 标签 …… 值，值靠右；行高 11 */
     public static int keyValue(@Nonnull GuiGraphics g, @Nonnull Font font,
                                @Nonnull Component label, @Nonnull String value,
                                int x, int y, int innerWidth, int valueColor) {
@@ -363,7 +346,6 @@ public final class UiTheme {
         });
     }
 
-    /** 刻度尺滚动条，宽 7：每 20 一长刻、每 4 一短刻、中轴一道，游标框里穿一颗月珠。内容放得下时什么都不画 */
     public static void scrollbar(@Nonnull GuiGraphics g, int x, int y, int height,
                                  int contentHeight, int scroll, boolean hot) {
         if (contentHeight <= height || height <= 0) {
@@ -423,7 +405,6 @@ public final class UiTheme {
         return sink -> seq.accept((index, style, cp) -> sink.accept(index, style.withColor(c), cp));
     }
 
-    /** 自动换行，返回下一行的 y；每行占 lineHeight + 1 */
     public static int wrapped(@Nonnull GuiGraphics g, @Nonnull Font font, @Nonnull Component text,
                               int x, int y, int maxWidth, int color) {
         return wrapped(g, font, text, x, y, maxWidth, color, font.lineHeight + 1, false);
@@ -492,7 +473,6 @@ public final class UiTheme {
     private static final int[][] DIRS = {{1, 0}, {1, -1}, {0, -1}, {-1, -1}, {-1, 0}, {-1, 1}, {0, 1}, {1, 1}};
     private static final List<long[]> SPARKS = new ArrayList<>();
 
-    /** 从 (cx, cy) 往八个方向迸出 n 颗 3×3 星点，每 45 毫秒走一步，六步灭 */
     public static void burst(int cx, int cy, int n) {
         long t = now();
         for (int i = 0; i < n && SPARKS.size() < 64; i++) {

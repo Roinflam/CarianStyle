@@ -9,26 +9,16 @@ import javax.annotation.Nullable;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * 动态属性定义
- * 支持属性修改器、Tick回调和生命周期回调；要监听事件的效果写静态监听，查 {@link DynamicAttributeManager} 判断实体身上有没有效果
- */
+// 要监听事件的效果写静态监听，查 DynamicAttributeManager 判断实体身上有没有这个效果
 public class DynamicAttribute {
     private final String registryName;
     private final Map<Attribute, ModifierConfig> modifierConfigs = new HashMap<>();
     private EffectCallback onTickCallback;
     private int tickInterval = 20;
 
-    // ========== 新增：生命周期回调 ==========
     private LifecycleCallback onAppliedCallback;
     private LifecycleCallback onRemovedCallback;
 
-    /**
-     * 构造动态属性
-     *
-     * @param registryName 注册名,用于唯一标识此属性
-     * @throws IllegalArgumentException 如果注册名为空
-     */
     public DynamicAttribute(@Nonnull String registryName) {
         if (registryName == null || registryName.trim().isEmpty()) {
             throw new IllegalArgumentException("注册名不能为空");
@@ -36,91 +26,38 @@ public class DynamicAttribute {
         this.registryName = registryName;
     }
 
-    // ========== 属性修改器 ==========
-
-    /**
-     * 添加属性修改器(固定值)
-     *
-     * @param attribute 目标属性
-     * @param baseValue 基础值,会根据amplifier放大: baseValue * (amplifier + 1)
-     * @param operation 运算方式
-     * @return this,支持链式调用
-     */
+    // 实际值是 baseValue * (amplifier + 1)
     public DynamicAttribute addModifier(Attribute attribute, double baseValue, AttributeModifier.Operation operation) {
         modifierConfigs.put(attribute, new ModifierConfig(baseValue, operation, null));
         return this;
     }
 
-    /**
-     * 添加属性修改器(动态计算)
-     *
-     * @param attribute 目标属性
-     * @param operation 运算方式
-     * @param calculator 自定义计算器,根据amplifier计算最终值
-     * @return this,支持链式调用
-     */
     public DynamicAttribute addModifier(Attribute attribute, AttributeModifier.Operation operation,
                                         @Nonnull ValueCalculator calculator) {
         modifierConfigs.put(attribute, new ModifierConfig(0, operation, calculator));
         return this;
     }
 
-    // ========== Tick回调 ==========
-
-    /**
-     * 设置Tick回调函数
-     *
-     * @param callback 回调函数,会按tickInterval间隔触发
-     * @return this,支持链式调用
-     */
     public DynamicAttribute onTick(@Nonnull EffectCallback callback) {
         this.onTickCallback = callback;
         return this;
     }
 
-    /**
-     * 设置Tick触发间隔
-     *
-     * @param ticks 间隔tick数,必须≥1
-     * @return this,支持链式调用
-     */
     public DynamicAttribute setTickInterval(int ticks) {
         this.tickInterval = Math.max(1, ticks);
         return this;
     }
 
-    // ========== 生命周期回调 ==========
-
-    /**
-     * 设置应用时回调
-     * 当此属性被应用到实体时触发
-     *
-     * @param callback 回调函数
-     * @return this,支持链式调用
-     */
     public DynamicAttribute onApplied(@Nonnull LifecycleCallback callback) {
         this.onAppliedCallback = callback;
         return this;
     }
 
-    /**
-     * 设置移除时回调
-     * 当此属性从实体移除时触发
-     *
-     * @param callback 回调函数
-     * @return this,支持链式调用
-     */
     public DynamicAttribute onRemoved(@Nonnull LifecycleCallback callback) {
         this.onRemovedCallback = callback;
         return this;
     }
 
-    /**
-     * 触发应用回调
-     * 由 DynamicAttributeManager 调用
-     *
-     * @param entity 目标实体
-     */
     public void triggerOnApplied(@Nonnull LivingEntity entity) {
         if (onAppliedCallback != null) {
             try {
@@ -132,12 +69,6 @@ public class DynamicAttribute {
         }
     }
 
-    /**
-     * 触发移除回调
-     * 由 DynamicAttributeManager 调用
-     *
-     * @param entity 目标实体
-     */
     public void triggerOnRemoved(@Nonnull LivingEntity entity) {
         if (onRemovedCallback != null) {
             try {
@@ -149,30 +80,13 @@ public class DynamicAttribute {
         }
     }
 
-    // ========== 实例创建 ==========
-
-    /**
-     * 创建动态属性实例
-     *
-     * @param duration 持续时间(tick)
-     * @param amplifier 等级(0开始)
-     * @return 新的实例
-     */
     public DynamicAttributeInstance createInstance(int duration, int amplifier) {
         return new DynamicAttributeInstance(this, duration, amplifier);
     }
 
-    /**
-     * 创建0级动态属性实例
-     *
-     * @param duration 持续时间(tick)
-     * @return 新的实例
-     */
     public DynamicAttributeInstance createInstance(int duration) {
         return createInstance(duration, 0);
     }
-
-    // ========== Getter方法 ==========
 
     public String getRegistryName() {
         return registryName;
@@ -191,25 +105,11 @@ public class DynamicAttribute {
         return onTickCallback;
     }
 
-    // ========== 内部类和接口 ==========
-
-    /**
-     * 生命周期回调接口
-     */
     @FunctionalInterface
     public interface LifecycleCallback {
-        /**
-         * 回调触发
-         *
-         * @param entity 目标实体
-         * @param attribute 触发的属性
-         */
         void accept(LivingEntity entity, DynamicAttribute attribute);
     }
 
-    /**
-     * 属性修改器配置
-     */
     public static class ModifierConfig {
         public final double baseValue;
         public final AttributeModifier.Operation operation;
@@ -222,12 +122,6 @@ public class DynamicAttribute {
             this.calculator = calculator;
         }
 
-        /**
-         * 根据amplifier计算最终修改值
-         *
-         * @param amplifier 等级
-         * @return 最终修改值
-         */
         public double calculate(int amplifier) {
             if (calculator != null) {
                 return calculator.calculate(amplifier);
@@ -236,30 +130,13 @@ public class DynamicAttribute {
         }
     }
 
-    /**
-     * 值计算器接口
-     */
     @FunctionalInterface
     public interface ValueCalculator {
-        /**
-         * 根据amplifier计算修改值
-         *
-         * @param amplifier 等级
-         * @return 修改值
-         */
         double calculate(int amplifier);
     }
 
-    /**
-     * Tick回调接口
-     */
     @FunctionalInterface
     public interface EffectCallback {
-        /**
-         * Tick触发时调用
-         *
-         * @param context 效果上下文
-         */
         void accept(EffectContext context);
     }
 

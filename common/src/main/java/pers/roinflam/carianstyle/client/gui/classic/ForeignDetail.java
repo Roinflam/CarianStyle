@@ -19,89 +19,42 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * 外部附魔（原版与其它模组）的详情面板。
- *
- * <h3>为什么单独写一个而不是复用 {@link CodexDetail}</h3>
- * <p>
- * 两者能展示的信息差得太远：本模组的详情有题材主题、可调数值、宝藏归因、
- * 整类互斥折叠；外部附魔这些一概没有，硬塞进同一个面板就会到处是
- * {@code if (isForeign)}，两种形态互相牵制，改一个要担心另一个。
- * </p>
- * <p>
- * 共用的部分已经抽到 {@link UiTheme}（区块标题、信息行、徽章）和
- * {@link DescriptionText}（描述排版）里，重复的只是几十行调用，值得。
- * </p>
- *
- * <h3>跳转</h3>
- * <p>
- * 冲突列表里既有外部附魔也有本模组附魔，两者都可点击：
- * 前者在本标签页内跳转，后者会切回「附魔百科」标签页。
- * 界面靠键里有没有冒号来区分，见 {@code CodexEntry.getKey()}。
- * </p>
- *
- * @author RoinFlam
- * @version 1.0
- */
+// 没复用 CodexDetail：本模组的详情有题材主题、可调数值、宝藏归因、整类互斥折叠，外部附魔一概没有，
+// 合在一起到处是 isForeign 分支。
 public final class ForeignDetail {
 
-    /** 内容左右内边距 */
     private static final int PADDING = 10;
 
-    /** 当前展示的附魔 */
     private ForeignMeta meta;
 
-    /** 界面的放入物品筛选，见 {@link #setFilter} */
     @Nullable
     private ItemFilter filter;
 
-    /** 滚动偏移 */
     private int scroll;
 
-    /** 上一帧算出的内容总高度 */
     private int contentHeight;
 
-    /** 本帧记录的可点击徽章 */
     private final List<HitBox> hits = new ArrayList<>();
 
-    /**
-     * 描述查看等级，跨附魔保持。
-     * <p>{@link Integer#MAX_VALUE} 表示「跟随各自的最高级」，与本模组那边同一套语义。</p>
-     */
+    // MAX_VALUE 表示跟着各自的最高级，和本模组那边同一套语义
     private static int viewLevel = Integer.MAX_VALUE;
 
-    /** 本帧记录的等级选择条命中区域，元素为 {x, y, w, h, level} */
+    // 元素是 {x, y, w, h, level}
     private final List<int[]> levelHits = new ArrayList<>();
 
-    /** 描述排版缓存的键 */
     private String layoutKey;
 
-    /** 描述排版缓存 */
     private List<DescriptionText.Line> layoutCache = Collections.emptyList();
 
-    // 布局区域
     private int x;
     private int y;
     private int width;
     private int height;
 
-    /**
-     * 接上界面的放入物品筛选。启用时详情最上方多一张「对这件物品怎么样」的卡片。
-     *
-     * @param filter 筛选；null 表示不显示卡片
-     */
     public void setFilter(@Nullable ItemFilter filter) {
         this.filter = filter;
     }
 
-    /**
-     * 设置布局区域。
-     *
-     * @param x      左
-     * @param y      上
-     * @param width  宽
-     * @param height 高
-     */
     public void setBounds(int x, int y, int width, int height) {
         this.x = x;
         this.y = y;
@@ -109,24 +62,11 @@ public final class ForeignDetail {
         this.height = height;
     }
 
-    /**
-     * 切换展示的附魔。
-     *
-     * @param meta 元数据，可为 null（空态）
-     */
     public void setMeta(@Nullable ForeignMeta meta) {
         this.meta = meta;
         this.scroll = 0;
     }
 
-    /**
-     * 绘制详情。
-     *
-     * @param g      绘制上下文
-     * @param font   字体
-     * @param mouseX 鼠标 X
-     * @param mouseY 鼠标 Y
-     */
     public void render(@Nonnull GuiGraphics g, @Nonnull Font font, int mouseX, int mouseY) {
         UiTheme.panel(g, x, y, width, height, UiTheme.PANEL);
         UiTheme.corners(g, x, y, width, height, 8, UiTheme.tint());
@@ -168,15 +108,6 @@ public final class ForeignDetail {
         UiTheme.scrollbar(g, x + width - 4, y + 1, height - 2, contentHeight, scroll);
     }
 
-    /**
-     * 标题区：名称 + 注册名 + 分组与稀有度徽章。
-     *
-     * @param g          绘制上下文
-     * @param font       字体
-     * @param cursorY    当前纵坐标
-     * @param innerWidth 内容宽度
-     * @return 绘制后的纵坐标
-     */
     private int renderTitle(@Nonnull GuiGraphics g, @Nonnull Font font, int cursorY, int innerWidth) {
         int left = x + PADDING;
 
@@ -206,28 +137,15 @@ public final class ForeignDetail {
         return cursorY + 9;
     }
 
-    /**
-     * 描述区。
-     * <p>
-     * 与本模组的描述走同一套排版（{@code ；} 分条、{@code ：} 分层、括号压暗、数值高亮），
-     * 因为不少模组的描述写法和本模组一样。作者没写描述时显示一行灰字说明——
-     * 留白会让人以为是百科没加载出来。
-     * </p>
-     *
-     * @param g          绘制上下文
-     * @param font       字体
-     * @param cursorY    当前纵坐标
-     * @param innerWidth 内容宽度
-     * @return 绘制后的纵坐标
-     */
+    // 描述和本模组走同一套排版，不少模组的写法和本模组一样。
+    // 没写描述时给灰字说明，留白会被当成百科没加载出来。
     private int renderDescription(@Nonnull GuiGraphics g, @Nonnull Font font,
                                   int cursorY, int innerWidth) {
         int left = x + PADDING;
         int bulletIndent = 9;
 
         if (!meta.hasDescription()) {
-            // 两行都要换行：提示里嵌了一条完整的语言键，很容易超出面板宽度。
-            // 原来直接 drawString，后半句被切在面板外，而且看不出是被截断了
+            // 两行都要折行：提示里嵌了一条完整的语言键，很容易超出面板宽度，直接 drawString 会被切在面板外
             cursorY = UiTheme.wrapped(g, font,
                     Component.translatable("carianstyle.codex.foreign.no_description"),
                     left, cursorY, innerWidth, UiTheme.OFF);
@@ -292,32 +210,17 @@ public final class ForeignDetail {
         return cursorY + 8;
     }
 
-    /**
-     * 把查看等级收拢到当前附魔的合法范围。
-     *
-     * @return 收拢后的等级
-     */
     private int clampViewLevel() {
         return Math.max(1, Math.min(viewLevel, meta.getMaxLevel()));
     }
 
-    /**
-     * 基础信息区：等级范围、权重、可交易 / 可发现。
-     *
-     * @param g          绘制上下文
-     * @param font       字体
-     * @param cursorY    当前纵坐标
-     * @param innerWidth 内容宽度
-     * @return 绘制后的纵坐标
-     */
     private int renderBasics(@Nonnull GuiGraphics g, @Nonnull Font font,
                              int cursorY, int innerWidth) {
         int left = x + PADDING;
         cursorY = UiTheme.sectionHeader(g, font,
                 Component.translatable("carianstyle.codex.section.basics"), left, cursorY, innerWidth);
 
-        // 「可交易」「可被发现」原来放在这里，但它们回答的是「怎么拿到」，
-        // 已经挪进「获取方式」区块——同一个问题的答案不该散在两处
+        // 「可交易」「可被发现」回答的是怎么拿到，放在获取方式里，不在这里重复
         String levels = meta.getMinLevel() == meta.getMaxLevel()
                 ? UiTheme.roman(meta.getMaxLevel())
                 : UiTheme.roman(meta.getMinLevel()) + " ~ " + UiTheme.roman(meta.getMaxLevel());
@@ -344,20 +247,7 @@ public final class ForeignDetail {
         return cursorY + 8;
     }
 
-    /**
-     * 适用物品种类区。
-     * <p>
-     * 绘制交给 {@link DetailSections#itemTypes}，与「附魔百科」页共用同一段代码。
-     * 本方法只负责算出种类名——外部附魔没有注解，靠 {@link ItemCategoryNamer}
-     * 从实测结果反推。
-     * </p>
-     *
-     * @param g          绘制上下文
-     * @param font       字体
-     * @param cursorY    当前纵坐标
-     * @param innerWidth 内容宽度
-     * @return 绘制后的纵坐标
-     */
+    // 外部附魔没有注解，种类名靠 ItemCategoryNamer 从实测结果反推
     private int renderItems(@Nonnull GuiGraphics g, @Nonnull Font font,
                             int cursorY, int innerWidth) {
         return DetailSections.itemTypes(g, font,
@@ -365,26 +255,8 @@ public final class ForeignDetail {
                 meta.getApplicableItems(), x + PADDING, cursorY, innerWidth);
     }
 
-    /**
-     * 获取方式区。
-     *
-     * <h3>能推出多少</h3>
-     * <p>
-     * 外部附魔没有本模组那套配置开关，但 {@code Enchantment} 本身就暴露了
-     * 四个决定获取途径的标志：{@code isTreasureOnly}（能否从附魔台抽到）、
-     * {@code isDiscoverable}（能否被随机抽中）、{@code isTradeable}（能否出现在交易里）、
-     * {@code isCurse}（是不是诅咒）。这四个组合起来足够说清「怎么拿到」。
-     * </p>
-     * <p>
-     * 这些都是原版附魔台与村民交易实际读取的字段，不是猜的。
-     * </p>
-     *
-     * @param g          绘制上下文
-     * @param font       字体
-     * @param cursorY    当前纵坐标
-     * @param innerWidth 内容宽度
-     * @return 绘制后的纵坐标
-     */
+    // 外部附魔没有本模组的配置开关，获取途径只看原版附魔台和村民交易实际读的四个标志：
+    // isTreasureOnly、isDiscoverable、isTradeable、isCurse。
     private int renderAcquisition(@Nonnull GuiGraphics g, @Nonnull Font font,
                                   int cursorY, int innerWidth) {
         int left = x + PADDING;
@@ -425,15 +297,6 @@ public final class ForeignDetail {
         return cursorY + 8;
     }
 
-    /**
-     * 附魔台数据区：权重与等级需求。
-     *
-     * @param g          绘制上下文
-     * @param font       字体
-     * @param cursorY    当前纵坐标
-     * @param innerWidth 内容宽度
-     * @return 绘制后的纵坐标
-     */
     private int renderEnchantingData(@Nonnull GuiGraphics g, @Nonnull Font font,
                                      int cursorY, int innerWidth) {
         int left = x + PADDING;
@@ -456,18 +319,6 @@ public final class ForeignDetail {
         return cursorY + 8;
     }
 
-    /**
-     * 画一行带项目符号的文字，超宽自动换行。
-     *
-     * @param g          绘制上下文
-     * @param font       字体
-     * @param text       文字
-     * @param left       左边界
-     * @param cursorY    当前纵坐标
-     * @param innerWidth 可用宽度
-     * @param color      颜色
-     * @return 绘制后的纵坐标
-     */
     private int bullet(@Nonnull GuiGraphics g, @Nonnull Font font, @Nonnull Component text,
                        int left, int cursorY, int innerWidth, int color) {
         g.drawString(font, "\u2022", left + 1, cursorY, color, false);
@@ -478,17 +329,6 @@ public final class ForeignDetail {
         return cursorY + 1;
     }
 
-    /**
-     * 冲突区：外部附魔与本模组附魔都可点击跳转。
-     *
-     * @param g          绘制上下文
-     * @param font       字体
-     * @param cursorY    当前纵坐标
-     * @param innerWidth 内容宽度
-     * @param mouseX     鼠标 X
-     * @param mouseY     鼠标 Y
-     * @return 绘制后的纵坐标
-     */
     private int renderConflicts(@Nonnull GuiGraphics g, @Nonnull Font font, int cursorY,
                                 int innerWidth, int mouseX, int mouseY) {
         int left = x + PADDING;
@@ -562,23 +402,6 @@ public final class ForeignDetail {
         return cursorY + 8;
     }
 
-    /**
-     * 画一个可点击徽章并登记命中区域，必要时换行。
-     *
-     * @param g           绘制上下文
-     * @param font        字体
-     * @param label       文字
-     * @param left        内容左边界
-     * @param innerWidth  可用宽度
-     * @param badgeX      当前横坐标
-     * @param badgeY      当前纵坐标
-     * @param badgeHeight 徽章高度
-     * @param color       颜色
-     * @param mouseX      鼠标 X
-     * @param mouseY      鼠标 Y
-     * @param targetKey   点击后要跳转到的键
-     * @return 更新后的 {@code {badgeX, badgeY}}
-     */
     @Nonnull
     private int[] placeBadge(@Nonnull GuiGraphics g, @Nonnull Font font, @Nonnull Component label,
                              int left, int innerWidth, int badgeX, int badgeY, int badgeHeight,
@@ -594,13 +417,6 @@ public final class ForeignDetail {
         return new int[]{badgeX + badgeWidth + 3, badgeY};
     }
 
-    /**
-     * 处理点击。
-     *
-     * @param mouseX 鼠标 X
-     * @param mouseY 鼠标 Y
-     * @return 被点中的目标键；未命中时返回 null
-     */
     @Nullable
     public String mouseClicked(double mouseX, double mouseY) {
         if (!UiTheme.hit(mouseX, mouseY, x, y, width, height)) {
@@ -621,14 +437,6 @@ public final class ForeignDetail {
         return null;
     }
 
-    /**
-     * 处理滚轮。
-     *
-     * @param mouseX 鼠标 X
-     * @param mouseY 鼠标 Y
-     * @param delta  滚轮增量
-     * @return 是否消费了本次事件
-     */
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (!UiTheme.hit(mouseX, mouseY, x, y, width, height)) {
             return false;
@@ -644,9 +452,6 @@ public final class ForeignDetail {
         return true;
     }
 
-    /**
-     * 一个可点击区域。
-     */
     private static final class HitBox {
         private final int x;
         private final int y;

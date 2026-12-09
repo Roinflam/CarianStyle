@@ -25,62 +25,33 @@ import pers.roinflam.carianstyle.tuning.EnchantmentValues;
 import pers.roinflam.carianstyle.utils.util.EntityLivingUtil;
 import java.util.UUID;
 
-/** 血附魔 - 修复: getUsedItemHand -> InteractionHand.MAIN_HAND @version 2.1 */
 @AutoRegisterEnchantment(id = "blood", category = pers.roinflam.carianstyle.annotation.EnchantmentCategory.RECOLLECT, rarity = EnchantmentRarity.VERY_RARE, type = EnchantType.WEAPON, slots = {EnchantSlot.MAINHAND})
 public class EnchantmentBlood extends EnchantmentBase {
 
-    // ==================== 可调数值（config/carianstyle/enchantment_values.json）====================
-    // 句柄存为 static final，读取时是一次字段访问，可安全用在伤害/tick 路径上。
-    // 修改数值后请自行同步修改语言文件中的 enchantment.carianstyle.blood.desc，
-    //   否则玩家看到的描述会与实际效果不符。
+    // 改了这里的默认值要一起改语言文件里的 enchantment.carianstyle.blood.desc，描述里的数是写死的
 
-    /** 本附魔在数值配置文件中的分组键 */
     private static final String VALUE_ID = "blood";
 
-    /**
-     * 触发所需的连续攻击次数
-     * <p>默认 2，允许范围 1 ~ 50。</p>
-     */
     private static final EnchantmentValues.Handle TRIGGER_ATTACK_COUNT =
             EnchantmentValues.define(VALUE_ID, "trigger_attack_count",
                     2, 1, 50);
 
-    /**
-     * 按目标当前生命计算的额外伤害比例
-     * <p>默认 0.12，允许范围 0.0 ~ 2.0。</p>
-     */
     private static final EnchantmentValues.Handle DAMAGE_RATIO =
             EnchantmentValues.define(VALUE_ID, "damage_ratio",
                     0.12D, 0.0D, 2.0D);
 
-    /**
-     * 单次治疗量的最大生命占比上限
-     * <p>默认 0.18，允许范围 0.0 ~ 2.0。</p>
-     */
     private static final EnchantmentValues.Handle HEAL_CAP_RATIO =
             EnchantmentValues.define(VALUE_ID, "heal_cap_ratio",
                     0.18D, 0.0D, 2.0D);
 
-    /**
-     * 三件套联动时施加的出血等级
-     * <p>默认 7，允许范围 0 ~ 127。</p>
-     */
     private static final EnchantmentValues.Handle HEMORRHAGE_LEVEL_COMBO =
             EnchantmentValues.define(VALUE_ID, "hemorrhage_level_combo",
                     7, 0, 127);
 
-    /**
-     * 施加出血的持续时间（tick）
-     * <p>默认 30，允许范围 1 ~ 1200。</p>
-     */
     private static final EnchantmentValues.Handle HEMORRHAGE_DURATION =
             EnchantmentValues.define(VALUE_ID, "hemorrhage_duration",
                     30, 1, 1200);
 
-    /**
-     * 攻击计数的保持时长（tick）
-     * <p>默认 6000，允许范围 20 ~ 72000。</p>
-     */
     private static final EnchantmentValues.Handle COUNTER_DURATION =
             EnchantmentValues.define(VALUE_ID, "counter_duration",
                     6000, 20, 72000);
@@ -104,7 +75,6 @@ public class EnchantmentBlood extends EnchantmentBase {
             attacker.heal(Math.min(damage, attacker.getMaxHealth() * (float) HEAL_CAP_RATIO.get()));
             // damage_ratio 允许配到 1 以上，归零时要走死亡，不能停在 0 血
             EntityLivingUtil.damageHealthDirectly(victim, damage, ctx.getDamageSource());
-            // 修复：使用主手检查
             int hemorrhageLevel = 0;
             ItemStack heldItem = attacker.getItemInHand(InteractionHand.MAIN_HAND);
             Enchantment bloodSlash = EnchantmentRegistry.getEnchantmentByClass(EnchantmentBloodSlash.class);

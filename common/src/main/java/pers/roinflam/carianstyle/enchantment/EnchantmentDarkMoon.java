@@ -30,78 +30,36 @@ import pers.roinflam.carianstyle.utils.util.DamageSourceUtil;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 import pers.roinflam.carianstyle.event.PlayerTickEvent;
 
-/**
- * 暗月附魔
- * <p>v2.2：LivingHurt双向+LivingHeal入口接入怪物附魔触发开关。
- * onPlayerTick 玩家专属，无需检查。</p>
- *
- * @version 2.2
- */
 @AutoRegisterEnchantment(id = "dark_moon", category = pers.roinflam.carianstyle.annotation.EnchantmentCategory.RECOLLECT, rarity = EnchantmentRarity.VERY_RARE, type = EnchantType.WEAPON, slots = {EnchantSlot.MAINHAND}, conflictsWith = {EnchantmentScarletCorruption.class, EnchantmentFireGivesPower.class, EnchantmentFireDevoured.class, EnchantmentVicDragonThunder.class})
 @EventBusSubscriber
 public class EnchantmentDarkMoon extends EnchantmentBase {
 
-    // ==================== 可调数值（config/carianstyle/enchantment_values.json）====================
-    // 句柄存为 static final，读取时是一次字段访问，可安全用在伤害/tick 路径上。
-    // 修改数值后请自行同步修改语言文件中的 enchantment.carianstyle.dark_moon.desc，
-    //   否则玩家看到的描述会与实际效果不符。
+    // 改了这里的默认值要一起改语言文件里的 enchantment.carianstyle.dark_moon.desc，描述里的数是写死的
 
-    /** 本附魔在数值配置文件中的分组键 */
     private static final String VALUE_ID = "dark_moon";
 
-    /**
-     * 未同时装备满月时的减伤/增伤比例
-     * <p>默认 0.25，允许范围 0.0 ~ 1.0。</p>
-     */
     private static final EnchantmentValues.Handle REDUCTION =
             EnchantmentValues.define(VALUE_ID, "reduction",
                     0.25D, 0.0D, 1.0D);
 
-    /**
-     * 同时装备满月时的减伤/增伤比例
-     * <p>默认 0.375，允许范围 0.0 ~ 1.0。</p>
-     */
     private static final EnchantmentValues.Handle REDUCTION_WITH_FULL_MOON =
             EnchantmentValues.define(VALUE_ID, "reduction_with_full_moon",
                     0.375D, 0.0D, 1.0D);
 
-    /**
-     * 未同时装备满月时的追加伤害比例
-     * <p>默认 0.05，允许范围 0.0 ~ 1.0。</p>
-     */
     private static final EnchantmentValues.Handle EXTRA_DAMAGE =
             EnchantmentValues.define(VALUE_ID, "extra_damage",
                     0.05D, 0.0D, 1.0D);
 
-    /**
-     * 同时装备满月时的追加伤害比例
-     * <p>默认 0.075，允许范围 0.0 ~ 1.0。</p>
-     */
     private static final EnchantmentValues.Handle EXTRA_DAMAGE_WITH_FULL_MOON =
             EnchantmentValues.define(VALUE_ID, "extra_damage_with_full_moon",
                     0.075D, 0.0D, 1.0D);
 
-    /**
-     * 夜视效果的持续时间（tick）
-     * <p>默认 210，允许范围 20 ~ 6000。</p>
-     */
     private static final EnchantmentValues.Handle NIGHT_VISION_TICKS =
             EnchantmentValues.define(VALUE_ID, "night_vision_ticks",
                     210, 20, 6000);
 
     public EnchantmentDarkMoon() { super(EnchantmentCategory.WEAPON, new EquipmentSlot[]{EquipmentSlot.MAINHAND}); }
 
-    /**
-     * 取当前生效的减伤 / 增伤比例。
-     * <p>
-     * 原本三处各写了一遍 {@code hasFullMoon ? 0.375f : 0.25f}，
-     * 改成可配置之后如果照搬会变成三处各写一遍三元表达式 —— 抽出来一处，
-     * 服主改配置时也只有一组数值需要理解。
-     * </p>
-     *
-     * @param hasFullMoon 是否同时装备了满月
-     * @return 对应的比例
-     */
     private static float ratio(boolean hasFullMoon) {
         return (float) (hasFullMoon ? REDUCTION_WITH_FULL_MOON.get() : REDUCTION.get());
     }
@@ -123,8 +81,6 @@ public class EnchantmentDarkMoon extends EnchantmentBase {
         Enchantment darkMoon = EnchantmentRegistry.getEnchantmentByClass(EnchantmentDarkMoon.class);
         if (darkMoon == null) return;
 
-        // 受击者视角（减伤），玩家和怪物都生效
-        // v2.2：怪物附魔触发开关（受击者视角）
         if (!EnchantmentEventHandler.shouldBlockMobTrigger(victim, false)) {
             ItemStack heldItem = victim.getItemInHand(InteractionHand.MAIN_HAND);
             if (!heldItem.isEmpty()) {
@@ -137,10 +93,8 @@ public class EnchantmentDarkMoon extends EnchantmentBase {
             }
         }
 
-        // 攻击者视角（增伤+吸血）
         if (!(evt.getSource().getDirectEntity() instanceof LivingEntity attacker)) return;
 
-        // v2.2：怪物附魔触发开关（攻击者视角）
         if (EnchantmentEventHandler.shouldBlockMobTrigger(attacker, false)) return;
 
         ItemStack heldItem = attacker.getItemInHand(InteractionHand.MAIN_HAND);
@@ -164,7 +118,6 @@ public class EnchantmentDarkMoon extends EnchantmentBase {
         if (evt.getEntity().level().isClientSide || evt.getEntity().level().isDay()) return;
         LivingEntity healer = evt.getEntity();
 
-        // v2.2：怪物附魔触发开关（受治疗者视角）
         if (EnchantmentEventHandler.shouldBlockMobTrigger(healer, false)) return;
 
         Enchantment darkMoon = EnchantmentRegistry.getEnchantmentByClass(EnchantmentDarkMoon.class);
@@ -184,8 +137,7 @@ public class EnchantmentDarkMoon extends EnchantmentBase {
         Player player = evt.getEntity();
         Enchantment darkMoon = EnchantmentRegistry.getEnchantmentByClass(EnchantmentDarkMoon.class);
         if (darkMoon == null || !player.isAlive()) return;
-        // v-cache：走中央装备缓存。本方法每玩家每 tick 都会跑（夜间），
-        // 直查会每次反序列化一遍主手的附魔 ListTag。
+        // 夜里每玩家每 tick 都跑，直查的话每次都要反序列化一遍主手的附魔 ListTag
         int level = EnchantmentEventHandler.mainHand(player, darkMoon);
         level = applyLevelLimit(darkMoon, level, 10);
         if (level > 0) player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, NIGHT_VISION_TICKS.getInt()));

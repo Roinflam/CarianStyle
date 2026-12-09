@@ -23,17 +23,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 
-/**
- * 卡利亚式附魔的百科与特效开关（K 键）。
- * <p>
- * 画面是一册摊在湖夜窗前的典籍：顶上银轨垂下三条书签丝带当标签，左页目录、右页条目，
- * 特效开关页左右两页各放几组开关。百科不暂停游戏，开着开关页就能实时看到特效的变化。
- * </p>
- * <p>
- * 放入物品：搜索框右边的槽放一件背包里的东西，两个百科页的列表只剩和它有关的附魔并重新分组，
- * 判定见 {@link pers.roinflam.carianstyle.codex.ItemFit}，状态见 {@link ItemFilter}。
- * </p>
- */
+// 不暂停游戏：开着开关页能实时看到特效的变化
 public final class CodexScreen extends Screen {
 
     private static final int GUT = 9;
@@ -121,13 +111,12 @@ public final class CodexScreen extends Screen {
         this(false);
     }
 
-    /** @param noIntro 从别的主题切过来时为 true，直接显示开场结束的画面 */
     public CodexScreen(boolean noIntro) {
         super(Component.translatable("carianstyle.codex.title"));
         this.noIntro = noIntro;
     }
 
-    /** 打开前指定停在哪个标签页、选中哪一项；-1 / null 沿用上次的 */
+    // -1 / null 沿用上次的
     public static void restore(int tabIndex, @Nullable String enchantId, @Nullable String foreignKey) {
         if (tabIndex >= 0 && tabIndex < Tab.values().length) {
             lastTab = Tab.values()[tabIndex];
@@ -264,7 +253,6 @@ public final class CodexScreen extends Screen {
 
         togglePage.setBounds(bx + 2, spreadTop + 2, lw - 4, rightX + 2, rightW - 4, avail - 4, large);
         if (toggles) {
-            // 开关页窗口够高时书页收到内容那么高，下面露出湖和满月
             int need = togglePage.contentNeed() + 4;
             int free = avail - need;
             panoMoon = free >= 132 ? MoonDisc.LARGE : free >= 100 ? MoonDisc.SMALL : 0;
@@ -283,7 +271,6 @@ public final class CodexScreen extends Screen {
         foreignDetail.setBounds(rightX + 2, spreadTop + 2, rightW - 4, spreadH - 4);
     }
 
-    /** 丝带标签跟在标题后面；挤不下时先藏右边的统计，再截短标题 */
     private void layoutTabs() {
         int[] widths = new int[3];
         int total = 0;
@@ -366,7 +353,7 @@ public final class CodexScreen extends Screen {
         lastForeignKey = key;
     }
 
-    /** 跳转记历史；键里有冒号的是外部附魔，在「其他附魔」页 */
+    // 键里有冒号的是外部附魔，在「其他附魔」页
     private void navigateTo(@Nullable String key) {
         if (key == null) {
             return;
@@ -481,7 +468,6 @@ public final class CodexScreen extends Screen {
         long t = UiTheme.now();
         long e = t - intro.start();
         boolean modal = picker.isOpen();
-        // 书还没照全时不响应悬停
         boolean hidden = modal || themeMenu.isOpen() || e < MoonriseIntro.UNFOLD_AT + MoonriseIntro.UNFOLD_DUR;
         int underX = hidden ? -1 : mouseX;
         int underY = hidden ? -1 : mouseY;
@@ -499,7 +485,6 @@ public final class CodexScreen extends Screen {
             }
             return !(x >= bx && x < bx + bw && y >= top && y < bottom);
         };
-        // 书从书缝往两边被照出来，没照到的地方书是看不见的
         int seam = bx + lw + GUT / 2;
         float reveal = intro.reveal(e);
         int revL = seam - Math.round((seam - bx) * reveal);
@@ -553,7 +538,6 @@ public final class CodexScreen extends Screen {
         UiTheme.renderSparks(g);
     }
 
-    /** 开关页湖上那轮月亮没有对应的条目，一直是满月，配卡利亚王室的蓝 */
     private void renderPanoMoon(@Nonnull GuiGraphics g, long t, float alpha) {
         int n = panoMoon;
         int mx = bgx + CodexScene.moonColumn() - n / 2;
@@ -565,7 +549,6 @@ public final class CodexScreen extends Screen {
             rise = Math.round((1f - UiTheme.steps(e, 600, 14)) * n * 0.62f);
             breath = UiTheme.breathe(Math.max(0, e - 600), 4800, 8, 0.4f);
         } else {
-            // 打开时停在开关页：开场的大月落到这一轮上之前不画
             long e = t - intro.start() - MoonriseIntro.LAND_AT;
             if (e < 0) {
                 return;
@@ -577,7 +560,6 @@ public final class CodexScreen extends Screen {
         g.disableScissor();
     }
 
-    /** 大月要盈到的月相：卷首那一轮的月相，开关页是满月 */
     private int introFrame(long t) {
         if (tab == Tab.CODEX) {
             return detail.introFrame(t);
@@ -588,7 +570,6 @@ public final class CodexScreen extends Screen {
         return MoonDisc.FRAMES - 1;
     }
 
-    /** 开场的大月最后落到哪：卷首月盒，开关页湖上那一轮，都没有就淡掉 */
     private void renderIntroMoon(@Nonnull GuiGraphics g, long t, long e, int moonX) {
         int n = moonSize;
         int color = CodexTheme.CARIAN_ROYALTY.getAccentColor();
@@ -608,12 +589,10 @@ public final class CodexScreen extends Screen {
         }
     }
 
-    /** 开关页透出世界的程度：0 是背景画和玻璃原样，1 是调到最透 */
     private float see(long t) {
         return seeFrom + (seeTo - seeFrom) * UiTheme.steps(t - seeAt, SEE_MS, 12);
     }
 
-    /** 开场播到一半被点了或按了键：直接到播完的样子，这一下操作照常处理 */
     private void skipIntro() {
         long t = UiTheme.now();
         intro.finish(t);
@@ -628,7 +607,6 @@ public final class CodexScreen extends Screen {
     }
 
     private void renderBand(@Nonnull GuiGraphics g, int mouseX, int mouseY, long t) {
-        // 银轨：一道银线压一道暗线，翻开和重载时有一道月光沿着走
         g.fill(bx, by, bx + bw, by + 1, UiTheme.EDGE);
         g.fill(bx, by + 1, bx + bw, by + 2, UiTheme.SHADOW);
         long re = t - railAt;
@@ -736,7 +714,6 @@ public final class CodexScreen extends Screen {
         g.pose().popPose();
     }
 
-    /** 返回按钮的实际位置：附魔百科页在重载数值左边，其他附魔页没有重载数值，靠右 */
     private int[] backButtonRect() {
         if (tab == Tab.CODEX) {
             return backRect;
@@ -800,7 +777,6 @@ public final class CodexScreen extends Screen {
         int h = spreadH;
         boolean toggles = tab == Tab.EFFECTS;
 
-        // 两页从书缝往外展开：开场跟着月光走，切标签 0.26 秒
         float unfold = intro.reveal(e);
         if (turnedAt != 0L && t - turnedAt < 260) {
             unfold = Math.min(unfold, UiTheme.steps(t - turnedAt, 260, 8));

@@ -30,27 +30,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 
-/**
- * 死诞者附魔
- * <p>
- * 死亡时满血复活，但开始持续失血直到再次死亡
- * 冷却4800tick
- * </p>
- * <p>
- * v2.1新增: onLivingDeath 入口接入怪物附魔触发开关，
- * 怪物身上的"濒死复活+流血"效果可由配置 allowMobTriggerDeathEnchantments 控制
- * </p>
- * <p>
- * v2.2 修复：流血期间不管被什么打死，都算这条命的终点——清掉流血标记、不再复活。
- * 以前只有流血自己耗死才清标记：被别的伤害打死时标记留着，重生后又开始流血；
- * 在死亡界面停超过冷却时间，流血致死还会再触发一次复活，一直循环。
- * 流血任务同一实体只留一份（{@link #RUNNING_BLEEDS}）：切维度也会发 EntityJoinLevelEvent，
- * 以前会再开一份，两份一起扣血。
- * </p>
- *
- * @author RoinFlam
- * @version 2.2
- */
 @AutoRegisterEnchantment(
         id = "living_corpse",
         category = pers.roinflam.carianstyle.annotation.EnchantmentCategory.RECOLLECT,
@@ -61,34 +40,18 @@ import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 @EventBusSubscriber
 public class EnchantmentLivingCorpse extends EnchantmentBase {
 
-    // ==================== 可调数值（config/carianstyle/enchantment_values.json）====================
-    // 句柄存为 static final，读取时是一次字段访问，可安全用在伤害/tick 路径上。
-    // 修改数值后请自行同步修改语言文件中的 enchantment.carianstyle.living_corpse.desc，
-    //   否则玩家看到的描述会与实际效果不符。
+    // 改了这里的默认值要一起改语言文件里的 enchantment.carianstyle.living_corpse.desc，描述里的数是写死的
 
-    /** 本附魔在数值配置文件中的分组键 */
     private static final String VALUE_ID = "living_corpse";
 
-    /**
-     * 参与计算的等级上限
-     * <p>默认 10，允许范围 1 ~ 100。</p>
-     */
     private static final EnchantmentValues.Handle LEVEL_CAP =
             EnchantmentValues.define(VALUE_ID, "level_cap",
                     10, 1, 100);
 
-    /**
-     * 复活的冷却时间（tick）
-     * <p>默认 4800，允许范围 20 ~ 144000。</p>
-     */
     private static final EnchantmentValues.Handle REVIVE_COOLDOWN =
             EnchantmentValues.define(VALUE_ID, "revive_cooldown",
                     4800, 20, 144000);
 
-    /**
-     * 复活后每秒流失的最大生命占比基数
-     * <p>默认 0.01，允许范围 0.0 ~ 1.0。</p>
-     */
     private static final EnchantmentValues.Handle DRAIN_RATIO_PER_SECOND =
             EnchantmentValues.define(VALUE_ID, "drain_ratio_per_second",
                     0.01D, 0.0D, 1.0D);
@@ -98,22 +61,13 @@ public class EnchantmentLivingCorpse extends EnchantmentBase {
     private static final String BLEEDING_STATE_KEY = "living_corpse_bleeding";
     private static final int RECOLLECT_ENCHANTABILITY = 35;
 
-    /**
-     * 正在跑的流血任务，实体 UUID → 任务。
-     * <p>玩家切维度实体对象不变，留着原任务；怪物切维度、玩家重新登录是新对象，原任务作废，换新的接上。</p>
-     */
+    // 玩家切维度实体对象不变，留着原任务；怪物切维度、玩家重新登录是新对象，原任务作废，换新的接上
     private static final Map<UUID, BleedTask> RUNNING_BLEEDS = new ConcurrentHashMap<>();
 
     public EnchantmentLivingCorpse() {
         super(EnchantmentCategory.ARMOR_CHEST, new EquipmentSlot[]{EquipmentSlot.CHEST});
     }
 
-    /**
-     * 获取实体装备的死诞者附魔总等级
-     *
-     * @param entity 实体
-     * @return 附魔总等级
-     */
     private static int getTotalLevel(LivingEntity entity) {
         Enchantment livingCorpse = EnchantmentRegistry.getEnchantmentByClass(EnchantmentLivingCorpse.class);
         if (livingCorpse == null) {
@@ -130,12 +84,6 @@ public class EnchantmentLivingCorpse extends EnchantmentBase {
         return totalLevel;
     }
 
-    /**
-     * 监听生物死亡事件 - 触发复活机制
-     * <p>v2.1新增：怪物附魔触发开关（濒死类）拦截</p>
-     *
-     * @param evt 死亡事件
-     */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onLivingDeath(@NotNull LivingDeathEvent evt) {
         if (evt.getEntity().level().isClientSide) {
@@ -144,7 +92,6 @@ public class EnchantmentLivingCorpse extends EnchantmentBase {
 
         LivingEntity holder = evt.getEntity();
 
-        // v2.1：怪物附魔触发开关 —— 死诞者属于濒死复活类，怪物身上不触发
         if (EnchantmentEventHandler.shouldBlockMobTrigger(holder, true)) {
             return;
         }
@@ -166,30 +113,18 @@ public class EnchantmentLivingCorpse extends EnchantmentBase {
             return;
         }
 
-        // 取消死亡事件
         evt.setCanceled(true);
 
-        // 满血复活
         holder.setHealth(holder.getMaxHealth());
         holder.invulnerableTime = 20;
 
-        // 设置冷却和流血状态
         EnchantmentDataManager.setCooldown(REVIVE_COOLDOWN_KEY, uuid, REVIVE_COOLDOWN.getInt());
         EnchantmentDataManager.setData(BLEEDING_STATE_KEY, uuid, true);
 
-        // 启动持续失血任务
         startBleeding(holder, new BleedTask(holder, evt.getSource(), 5, 75));
     }
 
-    /**
-     * 监听实体加入世界事件 - 恢复失血状态
-     * <p>注意：此事件用于玩家重新登录时恢复未完结的流血状态，
-     * 不属于"触发亡语"，未接入怪物附魔开关。
-     * 若 onLivingDeath 被拦截，BLEEDING_STATE_KEY 本来就不会被设置，
-     * 本方法不会对怪物产生影响。</p>
-     *
-     * @param evt 实体加入事件
-     */
+    // 没接怪物附魔开关：onLivingDeath 被拦时 BLEEDING_STATE_KEY 设不上，这里对怪物不起作用
     @SubscribeEvent
     public static void onEntityJoinLevel(@NotNull EntityJoinLevelEvent evt) {
         if (evt.getEntity().level().isClientSide) {
@@ -214,16 +149,9 @@ public class EnchantmentLivingCorpse extends EnchantmentBase {
             return;
         }
 
-        // 恢复失血任务
         startBleeding(holder, new BleedTask(holder, holder.damageSources().fellOutOfWorld(), 6, 30));
     }
 
-    /**
-     * 启动流血任务，顶掉这个实体之前的那一份
-     *
-     * @param holder 流血的实体
-     * @param task   新任务
-     */
     private static void startBleeding(@NotNull LivingEntity holder, @NotNull BleedTask task) {
         BleedTask previous = RUNNING_BLEEDS.put(holder.getUUID(), task);
         if (previous != null) {
@@ -232,9 +160,6 @@ public class EnchantmentLivingCorpse extends EnchantmentBase {
         task.start();
     }
 
-    /**
-     * 持续失血任务：每 tick 扣血，扣到快没了就处决。标记没了（已经死过一次）就结束。
-     */
     private static final class BleedTask extends SynchronizationTask {
         private final LivingEntity holder;
         private final DamageSource lethalSource;
@@ -284,12 +209,6 @@ public class EnchantmentLivingCorpse extends EnchantmentBase {
         return super.checkCompatibility(ench);
     }
 
-    /**
-     * 判断是否为死亡类附魔（互斥）
-     *
-     * @param ench 待检查的附魔
-     * @return 是否为死亡类附魔
-     */
     private boolean isDeadEnchantment(Enchantment ench) {
         return ench instanceof EnchantmentFullMoon || ench instanceof EnchantmentTimeReversal;
     }

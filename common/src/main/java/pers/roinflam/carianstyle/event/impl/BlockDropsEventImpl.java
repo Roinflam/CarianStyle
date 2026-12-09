@@ -5,7 +5,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
 import pers.roinflam.carianstyle.event.BlockDropsEvent;
 
-/** {@link BlockDropsEvent} 的字段型实现：Fabric 侧的发出点和测试台直接 new。 */
 public final class BlockDropsEventImpl extends BlockDropsEvent {
 
     private final ServerLevel level;

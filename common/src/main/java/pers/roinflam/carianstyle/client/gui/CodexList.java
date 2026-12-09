@@ -16,17 +16,12 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 百科左页的目录：书脊分类头 + 25 高的条目行，右边一把刻度尺滚动条。
- * 标题行和条目行拍平在同一个列表里，各行的纵向位置在 setEntries 时算好。
- */
 public final class CodexList {
 
     private static final int ROW_HEIGHT = 25;
     private static final int HEADER_HEIGHT = 14;
     private static final int HEADER_GAP = 3;
 
-    /** 视口右边让给滚动条：1 像素空隙 + 7 宽刻度尺 */
     private static final int SCROLLBAR_SPACE = 8;
     private static final int SCROLLBAR_WIDTH = 7;
 
@@ -34,7 +29,6 @@ public final class CodexList {
     private static final int PAD_RIGHT = 22;
     private static final int NAME_Y = 3;
     private static final int SUB_Y = 14;
-    /** 副行右边再让出的宽度，月相和行尾说明在这里 */
     private static final int SUB_RIGHT_EXTRA = 36;
 
     private static final int PHASE_RIGHT = 7;
@@ -172,7 +166,6 @@ public final class CodexList {
         }
         g.disableScissor();
 
-        // 搜不到、或放入物品后一条都附不上时，空页面上要说清楚是哪种情况
         if (rows.isEmpty() && emptyHint != null) {
             int maxW = Math.max(1, vw - EMPTY_PAD * 2);
             int lineY = y + EMPTY_Y;
@@ -192,7 +185,6 @@ public final class CodexList {
         this.emptyHint = hint;
     }
 
-    /** 分类头：横放的书脊，两头各两道棱，左边这一类的小星座，右边本类条数 */
     private void renderHeader(@Nonnull GuiGraphics g, @Nonnull Font font, @Nonnull Row row, int top, int vw) {
         CodexEntry first = row.group;
         int cat = 0xFF000000 | first.getGroupColor();
@@ -212,7 +204,6 @@ public final class CodexList {
         UiTheme.text(g, font, keepCount(font, first.getGroupName().getString(), maxW), x + SPINE_TEXT_X, textY, cat);
     }
 
-    /** 截组名时保住末尾括号里的条数，只截前面的字 */
     @Nonnull
     private static String keepCount(@Nonnull Font font, @Nonnull String name, int maxW) {
         if (font.width(name) <= maxW) {
@@ -253,7 +244,6 @@ public final class CodexList {
             g.fill(x, top, right, top + ROW_HEIGHT, pressed ? PRESS_FILL : HOVER_FILL);
         }
 
-        // 书签：选中时从页边滑进来，悬停时只探出半截（另一半被视口左边裁掉）
         if (selected) {
             long e = now - flashStart;
             int dx = e < MARK_IN_MS ? -Math.round(6 * (1f - UiTheme.steps(e, MARK_IN_MS, 5))) : 0;
@@ -267,7 +257,6 @@ public final class CodexList {
         UiTheme.trimmed(g, font, meta.getDisplayName(), textX, top + NAME_Y,
                 vw - PAD_LEFT - PAD_RIGHT, nameColor, true);
 
-        // 行尾：放入物品后是这件东西能走哪条路，平时是冲突数；右边对齐到同一条竖线上
         int subY = top + SUB_Y;
         int plainColor = selected ? UiTheme.TEXT_DIM : UiTheme.OFF;
         String note = null;
@@ -305,7 +294,6 @@ public final class CodexList {
             g.drawString(font, level, levelX, subY, plainColor, false);
         }
 
-        // 满月档外圈的月晕：平时淡淡一层，选中后慢慢呼吸
         float halo = phase == 4 ? (selected ? UiTheme.breathe(now, 3600f, 6, 0.4f) : 0.55f) : 0f;
         UiTheme.phase(g, phase, right - PHASE_RIGHT - 9, top + PHASE_Y, selected || hovered ? 1f : 0.82f, halo);
 
@@ -393,7 +381,7 @@ public final class CodexList {
         return count;
     }
 
-    /** 一行：meta 为 null 是分类头，group 存该组第一条（两页的分组来源不同，但都能从条目上问到组名和颜色） */
+    // meta 为 null 是分类头，group 存该组第一条
     private static final class Row {
 
         @Nullable

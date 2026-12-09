@@ -14,67 +14,43 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/**
- * 客户端专属视觉布局配置；只在客户端初始化时读写，渲染时直接读取基本类型。
- * 配置不联网同步，不改变伤害、实际范围或服务端存档；修改文件后重启客户端生效。
- * 缺失项使用默认值，非法项单独回退，损坏文件保留原样以便排查。
- */
+// 只在客户端初始化时读写，不联网同步，也不影响伤害、实际范围和服务端存档
 public final class ClientVisualConfig {
-    /** 客户端特效总开关，关闭后隐藏本配置管理的所有特效及 HUD。 */
     public static boolean enabled = true;
 
-    /** HUD 距屏幕左侧的距离，单位为 GUI 像素；超出屏幕时自动限制。 */
     public static int hudX = 6;
 
-    /** HUD 距屏幕顶部的距离，单位为 GUI 像素；超出屏幕时自动限制。 */
     public static int hudY = 6;
 
-    /** HUD 整体大小倍率，文字与卡片一起缩放。 */
     public static float hudScale = 1f;
 
-    /** 自动缩放下限，实际不会超过 hudScale。 */
     public static float hudMinScale = 0.62f;
 
-    /** 行数过多时自动缩小；关闭后仍保留分列和折叠提示。 */
     public static boolean hudAutoScale = true;
 
-    /** HUD 卡片行间距，缩放前的 GUI 像素。 */
     public static int hudRowGap = 3;
 
-    /** HUD 列间步长，缩放前的 GUI 像素；名称较长时可加大。 */
     public static int hudColumnWidth = 104;
 
-    /** HUD 最多显示列数，同时受屏幕可用宽度限制。 */
     public static int hudMaxColumns = 3;
 
-    /** HUD 整体不透明度倍率。 */
     public static float hudOpacity = 1f;
 
-    /** HUD 装饰动画开关：扫光、呼吸光、增层闪光和满层火焰。 */
     public static boolean hudDecorations = true;
 
-    /** 自定义实体火焰与第一人称火焰总开关。 */
     public static boolean flamesEnabled = true;
 
-    /** 第一人称火焰开关；白焰仍保持原有第三人称专属行为。 */
     public static boolean firstPersonFlames = true;
 
-    /** 第一人称火焰大小倍率。 */
     public static float firstPersonFlameScale = 1f;
 
-    /** 第一人称火焰水平偏移，渲染单位，正数向右。 */
     public static float firstPersonFlameX = 0f;
 
-    /** 第一人称火焰垂直偏移，渲染单位，正数向上。 */
     public static float firstPersonFlameY = 0f;
 
-    /** 禁止实例化配置容器。 */
     private ClientVisualConfig() {
     }
 
-    /**
-     * 客户端启动时加载并补全配置说明；异常时保留文件并使用默认配置。
-     */
     public static void load() {
         Path path = Services.platform().configDir().resolve(Reference.MOD_ID).resolve("client_visual.json");
         try {
@@ -164,13 +140,7 @@ public final class ClientVisualConfig {
         }
     }
 
-    /**
-     * 校验布尔值，禁止将字符串或数字隐式转换为开关。
-     * @param root 配置对象
-     * @param key 配置键
-     * @param fallback 默认值
-     * @return 有效布尔值或默认值
-     */
+    // 不把字符串或数字隐式当成开关，类型不对就回退默认值
     private static boolean readBoolean(JsonObject root, String key, boolean fallback) {
         JsonElement value = root.get(key);
         if (value == null) {
@@ -183,15 +153,6 @@ public final class ClientVisualConfig {
         return fallback;
     }
 
-    /**
-     * 校验有限数值及范围，非法配置单项回退，不影响其它设置。
-     * @param root 配置对象
-     * @param key 配置键
-     * @param fallback 默认值
-     * @param minimum 最小值
-     * @param maximum 最大值
-     * @return 范围内数值或默认值；整数字段由调用方截断小数
-     */
     private static double readNumber(JsonObject root, String key, double fallback,
                                      double minimum, double maximum) {
         JsonElement value = root.get(key);

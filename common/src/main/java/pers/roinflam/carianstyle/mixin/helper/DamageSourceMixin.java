@@ -13,29 +13,13 @@ import pers.roinflam.carianstyle.api.accessor.DamageSourceAccessor;
 import java.util.HashSet;
 import java.util.Set;
 
-/**
- * DamageSource的Mixin
- * <p>
- * 允许在运行时动态添加临时标签，实现类似1.12.2的DamageSource可变特性
- * 临时标签只对当前DamageSource实例有效,不会影响其他实例
- * </p>
- *
- * @author RoinFlam
- * @version 2.0
- */
+// 补回 1.12.2 那种可变的伤害源：临时标签只挂在这一个实例上
 @Mixin(DamageSource.class)
 public class DamageSourceMixin implements DamageSourceAccessor {
 
-    /**
-     * 临时标签集合
-     * 使用@Unique确保字段名不冲突
-     */
     @Unique
     private Set<TagKey<DamageType>> carianstyle$temporaryTags = null;
 
-    /**
-     * 获取临时标签集合（懒加载）
-     */
     @Unique
     private Set<TagKey<DamageType>> carianstyle$getOrCreateTags() {
         if (carianstyle$temporaryTags == null) {
@@ -73,10 +57,6 @@ public class DamageSourceMixin implements DamageSourceAccessor {
         return carianstyle$temporaryTags != null && carianstyle$temporaryTags.contains(tag);
     }
 
-    /**
-     * 注入到is(TagKey)方法
-     * 优先检查临时标签
-     */
     @Inject(method = "is(Lnet/minecraft/tags/TagKey;)Z", at = @At("HEAD"), cancellable = true)
     private void onIsTag(TagKey<DamageType> tag, CallbackInfoReturnable<Boolean> cir) {
         if (carianstyle$hasTemporaryTag(tag)) {

@@ -30,17 +30,6 @@ import pers.roinflam.carianstyle.platform.Services;
 import pers.roinflam.carianstyle.tuning.EnchantmentValues;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 
-/**
- * 神圣秩序附魔
- * <p>v2.1：onLivingDeath（击杀者）+ onLivingDamage（双向）+ onLivingHeal（受治疗者）入口
- * 接入怪物附魔触发开关。EntityJoinLevel是恢复初始吸收盾，属于状态恢复而非"触发"，无需检查。</p>
- * <p>v2.2：持盾减伤挪到 LivingHurtEvent。LivingDamageEvent 发出时原版已经扣完吸收盾了，
- * 盾够厚时事件里的伤害是 0，盾被打穿时盾量又是 0，这个减伤基本不生效。
- * 初始吸收盾改成每条命只给一次，以前没盾时切维度、重新登录就能反复刷满。</p>
- *
- * @author RoinFlam
- * @version 2.2
- */
 @AutoRegisterEnchantment(
         id = "sacred_order",
         category = pers.roinflam.carianstyle.annotation.EnchantmentCategory.GENERAL,
@@ -51,59 +40,31 @@ import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 @EventBusSubscriber
 public class EnchantmentSacredOrder extends EnchantmentBase {
 
-    // ==================== 可调数值（config/carianstyle/enchantment_values.json）====================
-    // 句柄存为 static final，读取时是一次字段访问，可安全用在伤害/tick 路径上。
-    // 修改数值后请自行同步修改语言文件中的 enchantment.carianstyle.sacred_order.desc，
-    //   否则玩家看到的描述会与实际效果不符。
+    // 改了这里的默认值要一起改语言文件里的 enchantment.carianstyle.sacred_order.desc，描述里的数是写死的
 
-    /** 本附魔在数值配置文件中的分组键 */
     private static final String VALUE_ID = "sacred_order";
 
-    /**
-     * 伤害吸收上限相对最大生命的倍数
-     * <p>默认 3.0，允许范围 0.0 ~ 20.0。</p>
-     */
     private static final EnchantmentValues.Handle ABSORPTION_CAP_RATIO =
             EnchantmentValues.define(VALUE_ID, "absorption_cap_ratio",
                     3.0D, 0.0D, 20.0D);
 
-    /**
-     * 每次击杀获得的伤害吸收占最大生命的比例
-     * <p>默认 0.1，允许范围 0.0 ~ 2.0。</p>
-     */
     private static final EnchantmentValues.Handle ABSORPTION_PER_KILL =
             EnchantmentValues.define(VALUE_ID, "absorption_per_kill",
                     0.1D, 0.0D, 2.0D);
 
-    /**
-     * 自身有吸收护盾时受到伤害的倍率
-     * <p>默认 0.75，允许范围 0.0 ~ 1.0。</p>
-     */
     private static final EnchantmentValues.Handle SHIELDED_DAMAGE_MULTIPLIER =
             EnchantmentValues.define(VALUE_ID, "shielded_damage_multiplier",
                     0.75D, 0.0D, 1.0D);
 
-    /**
-     * 按目标剩余吸收量反弹给攻击者的伤害比例
-     * <p>默认 0.05，允许范围 0.0 ~ 2.0。</p>
-     */
     private static final EnchantmentValues.Handle REFLECT_RATIO =
             EnchantmentValues.define(VALUE_ID, "reflect_ratio",
                     0.05D, 0.0D, 2.0D);
 
-    /**
-     * 攻击带吸收护盾的目标时的伤害倍率
-     * <p>默认 1.5，允许范围 0.0 ~ 10.0。</p>
-     */
     private static final EnchantmentValues.Handle VS_SHIELDED_MULTIPLIER =
             EnchantmentValues.define(VALUE_ID, "vs_shielded_multiplier",
                     1.5D, 0.0D, 10.0D);
 
-    /**
-     * 这条命已经领过初始吸收盾的标记，存在实体持久数据里。
-     * <p>玩家死亡重生是新实体、标记不带过去（不放进 PERSISTED_NBT_TAG），重生后能再领一次；
-     * 切维度、重新登录时标记还在。</p>
-     */
+    // 不放进 PERSISTED_NBT_TAG：死亡重生后能再领一次，切维度、重新登录不能
     private static final String INITIAL_SHIELD_GIVEN_KEY = "carianstyle_sacred_order_shield_given";
 
     public EnchantmentSacredOrder() {
@@ -124,7 +85,6 @@ public class EnchantmentSacredOrder extends EnchantmentBase {
 
         LivingEntity killer = (LivingEntity) evt.getSource().getEntity();
 
-        // v2.1：怪物附魔触发开关（击杀者视角，击杀加吸收盾非濒死）
         if (EnchantmentEventHandler.shouldBlockMobTrigger(killer, false)) return;
 
         Enchantment sacredOrder = EnchantmentRegistry.getEnchantmentByClass(EnchantmentSacredOrder.class);
@@ -150,9 +110,7 @@ public class EnchantmentSacredOrder extends EnchantmentBase {
         }
     }
 
-    /**
-     * 持盾时受到的伤害降低。要在护甲、吸收盾结算之前改，所以挂在 LivingHurtEvent。
-     */
+    // 要在护甲、吸收盾结算之前改：LivingDamageEvent 发出时吸收盾已经扣完了
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onLivingHurt(@NotNull LivingHurtEvent evt) {
         if (evt.getEntity().level().isClientSide) {
@@ -197,8 +155,6 @@ public class EnchantmentSacredOrder extends EnchantmentBase {
             return;
         }
 
-        // 受击者视角（吸收盾反弹；减伤在 onLivingHurt）
-        // v2.1：怪物附魔触发开关（受击者视角）
         if (!EnchantmentEventHandler.shouldBlockMobTrigger(victim, false)) {
             if (victim.getAbsorptionAmount() > 0) {
                 int victimLevel = 0;
@@ -215,11 +171,9 @@ public class EnchantmentSacredOrder extends EnchantmentBase {
             }
         }
 
-        // 攻击者视角（持有吸收盾时增伤）
         if (damageSource.getEntity() instanceof LivingEntity) {
             LivingEntity attacker = (LivingEntity) damageSource.getEntity();
 
-            // v2.1：怪物附魔触发开关（攻击者视角）
             if (EnchantmentEventHandler.shouldBlockMobTrigger(attacker, false)) return;
 
             if (attacker.getAbsorptionAmount() > 0) {
@@ -237,11 +191,6 @@ public class EnchantmentSacredOrder extends EnchantmentBase {
         }
     }
 
-    /**
-     * 每条命第一次进入世界时获得初始吸收盾。
-     * 此事件属于状态恢复（玩家重连等），未接入怪物附魔开关。
-     * 但若有"启用开关时怪物已经获得过盾"的情况，无法回收，这是设计权衡。
-     */
     @SubscribeEvent
     public static void onEntityJoinWorld(@NotNull EntityJoinLevelEvent evt) {
         if (evt.getLevel().isClientSide()) {
@@ -258,7 +207,6 @@ public class EnchantmentSacredOrder extends EnchantmentBase {
             return;
         }
 
-        // v2.1：状态恢复也加开关检查，避免新生怪物获得吸收盾
         if (EnchantmentEventHandler.shouldBlockMobTrigger(entity, false)) return;
 
         Enchantment sacredOrder = EnchantmentRegistry.getEnchantmentByClass(EnchantmentSacredOrder.class);
@@ -300,7 +248,6 @@ public class EnchantmentSacredOrder extends EnchantmentBase {
 
         LivingEntity entity = evt.getEntity();
 
-        // v2.1：怪物附魔触发开关（受治疗者视角，"无法被治疗"也属于附魔触发）
         if (EnchantmentEventHandler.shouldBlockMobTrigger(entity, false)) return;
 
         Enchantment sacredOrder = EnchantmentRegistry.getEnchantmentByClass(EnchantmentSacredOrder.class);

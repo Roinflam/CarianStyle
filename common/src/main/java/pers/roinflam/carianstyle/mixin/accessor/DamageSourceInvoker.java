@@ -10,15 +10,7 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 
 import org.jetbrains.annotations.Nullable;
 
-/**
- * {@link DamageSource} 四参数构造器（类型、直接来源、间接来源、位置）的调用器，给 {@code DamageOverTimeManager}
- * 复制伤害源用。
- * <p>
- * 原版里这个构造器是 private，NeoForge / Forge 靠加载器自带的访问转换器把它放成 public，模组直接 {@code new} 就行；
- * Fabric 上没有这条访问转换，直接 {@code new} 编译不过。改用 {@code @Invoker("<init>")}，两个加载器同一写法，
- * 生成的就是对同一个构造器的调用，结果和直接 {@code new} 完全一样。
- * </p>
- */
+// 原版这个构造器是 private，Forge / NeoForge 靠访问转换器放开，Fabric 没有，直接 new 编译不过；用 @Invoker 两个加载器同一写法
 @Mixin(DamageSource.class)
 public interface DamageSourceInvoker {
 

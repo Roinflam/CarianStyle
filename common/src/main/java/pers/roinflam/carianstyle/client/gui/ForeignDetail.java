@@ -22,17 +22,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * 外部附魔（原版和别的模组）的详情。版式和 {@link CodexDetail} 一样：透明卷首 + 卷首下沿往下铺玻璃的正文。
- * <p>
- * 没和 CodexDetail 合成一个类：本模组的详情有可调数值、宝藏归因、整类互斥折叠，外部附魔一概没有，
- * 合在一起到处是 isForeign 分支。共用的画法都在 {@link DetailHead}、{@link DetailSections} 里，这边只是调用。
- * </p>
- * <p>
- * 冲突小牌里外部附魔在本页跳，本模组附魔会切回「附魔百科」页（靠键里有没有冒号区分）。
- * 颜色和 CodexDetail 那边同一个意思：红牌留在本页，灰蓝牌会换页。
- * </p>
- */
+// 没和 CodexDetail 合成一个类：本模组的详情有可调数值、宝藏归因、整类互斥折叠，外部附魔一概没有，
+// 合在一起到处是 isForeign 分支。
 public final class ForeignDetail {
 
     private static final int SCROLLBAR = 7;
@@ -54,7 +45,7 @@ public final class ForeignDetail {
 
     private final List<HitBox> hits = new ArrayList<>();
 
-    /** 描述看哪一级，跨附魔保持；MAX_VALUE 是跟着各自的最高级。和本模组那页各存各的 */
+    // MAX_VALUE 表示跟着各自的最高级；和本模组那页各存各的
     private static int viewLevel = Integer.MAX_VALUE;
 
     private String layoutKey;
@@ -168,10 +159,8 @@ public final class ForeignDetail {
         UiTheme.scrollbar(g, x + width - SCROLLBAR, y, height, contentHeight, scroll, barHot);
     }
 
-    /**
-     * 描述和本模组走同一套排版（；分条、：分层、括号压暗、数值高亮），不少模组的写法和本模组一样。
-     * 作者没写描述时给两行灰字，留白会被当成百科没加载出来。
-     */
+    // 描述和本模组走同一套排版，不少模组的写法和本模组一样。
+    // 没写描述时给两行灰字，留白会被当成百科没加载出来。
     private int renderDescription(@Nonnull GuiGraphics g, @Nonnull Font font, int left, int cursorY, int innerWidth) {
         cursorY += 7;
         if (!meta.hasDescription()) {
@@ -214,7 +203,6 @@ public final class ForeignDetail {
         return cursorY;
     }
 
-    /** 切等级时数值那几个字从白退回本色，底下一层青光跟着淡掉；和本模组详情同一个效果 */
     @Nonnull
     private static FormattedCharSequence litLine(@Nonnull GuiGraphics g, @Nonnull Font font,
                                                  @Nonnull FormattedCharSequence seq, int x, int y, float p) {
@@ -390,7 +378,6 @@ public final class ForeignDetail {
         pos[0] += w + DetailSections.CHIP_GAP;
     }
 
-    /** 点等级牌切描述等级（返回 null）；点冲突小牌返回要跳去的键 */
     @Nullable
     public String mouseClicked(double mouseX, double mouseY) {
         if (meta == null || !UiTheme.hit(mouseX, mouseY, x, y, width - SCROLL_COLUMN, height)) {

@@ -25,67 +25,20 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 
-/**
- * 卡利亚式附魔 —— 百科与特效开关主界面。
- *
- * <h3>两个标签页</h3>
- * <ul>
- *   <li><b>附魔百科</b>：左栏可搜索的附魔列表，右栏详情（描述 / 适用物品 / 等级上限 /
- *       冲突关系 / 数值）。冲突条目可点击跳转，带前进后退历史。</li>
- *   <li><b>特效开关</b>：按分组列出全部世界特效与 HUD，逐项开关，默认全开。</li>
- * </ul>
- *
- * <h3>放入物品</h3>
- * <p>
- * 搜索框右边的物品槽：点开弹出背包，挑一件放上去，两个百科页的列表就只剩与它有关的附魔，
- * 按「可以附上 / 已经有了 / 被已有附魔挡住」分组，详情最上方给出结论。
- * 玩家最常问的就是「我这把东西能附什么」，以前得把一百多个附魔的适用物品挨个对一遍。
- * 判定逻辑见 {@link pers.roinflam.carianstyle.codex.ItemFit}，状态见 {@link ItemFilter}。
- * </p>
- *
- * <h3>为什么不是暂停界面</h3>
- * <p>
- * {@link #isPauseScreen()} 返回 false，单人游戏时世界继续渲染。
- * 这样玩家开着特效开关面板就能<b>实时</b>看到关掉某个特效的效果，
- * 不用「关界面 → 看一眼 → 再开界面」来回折腾。
- * </p>
- *
- * <h3>数据准备时机</h3>
- * <p>
- * {@link EnchantmentCodex} 是惰性构建的，第一次打开本界面时才扫描注册表并读语言文件。
- * 之所以不在模组初始化时预建，是因为搜索索引依赖语言表，而语言表在客户端资源加载完成后才可用。
- * 首次打开会有几十毫秒的构建耗时，之后走缓存。
- * </p>
- *
- * @author RoinFlam
- * @version 1.0
- */
+// 不暂停游戏：开着特效开关面板能实时看到关掉某个特效的效果。
+// EnchantmentCodex 第一次打开时才建：搜索索引依赖语言表，客户端资源加载完才有；首次打开有几十毫秒的构建耗时。
 public final class CodexScreen extends Screen {
 
-    /** 顶栏高度 */
-    /**
-     * 顶栏高度。
-     * <p>
-     * 从 52 提到 62：标签页占 y+4~y+22，搜索框原来放在 y+26，而它的外框要从
-     * {@code y-5} 开始画，正好压在标签页底边上。现在搜索框下移到 y+32，
-     * 外框上沿落在 y+28，与标签页之间留出 6px。
-     * </p>
-     */
+    // 搜索框外框从 y-5 开始画，放在 y+32 时上沿落在 y+28，和占 y+4~y+22 的标签页之间留 6px
     private static final int HEADER_HEIGHT = 62;
 
-    /** 界面四周留白 */
     private static final int MARGIN = 16;
 
-    /** 左栏宽度 */
     private static final int LIST_WIDTH = 190;
 
-    /** 标签页 */
     private enum Tab {
-        /** 附魔百科 */
         CODEX("carianstyle.codex.tab.codex"),
-        /** 特效开关 */
         EFFECTS("carianstyle.codex.tab.effects"),
-        /** 其他附魔（原版与其它模组） */
         OTHERS("carianstyle.codex.tab.others");
 
         private final String langKey;
@@ -100,160 +53,83 @@ public final class CodexScreen extends Screen {
         }
     }
 
-    /** 上一次打开时停留的标签页，跨开关界面保留 */
     private static Tab lastTab = Tab.CODEX;
 
-    /** 上一次选中的附魔 id，跨开关界面保留 */
     private static String lastSelectedId = null;
 
-    /** 开场动画时长（毫秒） */
     private static final float ANIM_MS = 220f;
 
-    /**
-     * 收场动画时长（毫秒）。
-     * <p>比开场短：关界面时玩家已经决定要走了，让他多等是烦人；
-     * 而开场时他正准备开始看，稍慢一点反而显得稳。</p>
-     */
+    // 比开场短：关界面时玩家已经决定要走了，多等是烦人
     private static final float CLOSE_MS = 180f;
 
-    /** 开场时面板从下方多少像素滑入 */
     private static final float OPEN_SLIDE = 12f;
 
-    /**
-     * 各稀有度档的光尘数量、亮度、速度。
-     *
-     * <h3>为什么不只靠颜色</h3>
-     * <p>
-     * 上一版只把装饰色往稀有度偏了四成，结果「普通」和「极稀有」的色值分别是
-     * {@code #C0A672} 和 {@code #DBAC63}——放在一起对比都费劲，单独看根本分不出。
-     * </p>
-     * <p>
-     * 颜色在暗底小面积上本来就不敏感。<b>数量和流速是一眼能感觉到的</b>：
-     * 打开一个极稀有附魔时满屏金尘缓缓涌动，打开普通的只有零星几点，
-     * 不用比较也知道这两个不是一档。
-     * </p>
-     * <p>下标即 {@code getRarityOrder()}：0 最常见，3 最稀有。</p>
-     */
+    // 稀有度靠光尘的数量和流速区分，不只靠颜色：暗底小面积上颜色不敏感，普通和极稀有的色值放在一起都难分。
+    // 下标是 getRarityOrder()，0 最常见、3 最稀有。
     private static final int[] MOTE_COUNT = {14, 26, 42, 64};
 
-    /** 各稀有度档的光尘亮度系数 */
     private static final float[] MOTE_ALPHA = {0.5f, 0.7f, 0.9f, 1.15f};
 
-    /** 各稀有度档的光尘上升速度倍率 */
     private static final float[] MOTE_SPEED = {0.6f, 0.85f, 1.15f, 1.6f};
 
-    /**
-     * 收场时遮罩保持不透明的比例。
-     * <p>在这之前面板一直有背景垫着，不会悬空在世界上。</p>
-     */
+    // 在这之前面板一直有背景垫着，不会悬空在世界上
     private static final float SCRIM_HOLD = 0.45f;
 
-    /**
-     * 收场时面板向下滑出的距离系数（相对屏幕高度）。
-     * <p>
-     * 收场没有内容淡出——文字是直接画上去的，没有全局透明度可调——
-     * 所以必须让面板<b>真的滑出可视区</b>，而不是挪一小段后原地消失。
-     * 取屏幕高度的 1.05 倍，保证最下面那一行也出了画面。
-     * </p>
-     */
+    // 收场没有内容淡出（字是直接画上去的，没有全局透明度可调），面板得真的滑出画面；1.05 倍屏高保证最下面一行也出去
     private static final float CLOSE_SLIDE_RATIO = 1.05f;
 
-    /** 界面打开的时刻 */
     private long openedAt;
 
-    /**
-     * 请求关闭的时刻；0 表示尚未请求关闭。
-     * <p>
-     * 原版 {@code Screen} 的关闭是同步的——{@code onClose()} 一调界面就没了，
-     * 没有留给收场动画的时间。这里把 ESC 拦下来只做标记，
-     * 等 {@link #render} 把进度跑到 0 再真正关闭。
-     * </p>
-     */
+    // 原版 onClose() 一调界面就没了，留不出收场动画的时间：ESC 只做标记，render 把进度跑到 0 再真正关
     private long closingAt;
 
-    /** 当前标签页 */
     private Tab tab = lastTab;
 
-    /** 左栏列表 */
     private final CodexList list = new CodexList();
 
-    /** 右栏详情（本模组附魔） */
     private final CodexDetail detail = new CodexDetail();
 
-    /** 右栏详情（外部附魔） */
     private final ForeignDetail foreignDetail = new ForeignDetail();
 
-    /** 「其他附魔」标签页的左栏列表 */
     private final CodexList foreignList = new CodexList();
 
-    /** 「其他附魔」标签页当前选中的键 */
     private static String lastForeignKey = null;
 
-    /** 特效开关面板 */
     private final TogglePanel togglePanel = new TogglePanel();
 
-    /** 跳转历史（后退栈） */
     private final Deque<String> history = new ArrayDeque<>();
 
-    /** 搜索框 */
     private EditBox searchBox;
 
-    /**
-     * 自绘按钮的矩形（x, y, w, h）。
-     * <p>
-     * 不再用原版 {@code Button}：它是九宫格贴图的圆角灰蓝按钮，跟本界面的暗褐 + 金色
-     * 完全是两套视觉语言，而且贴图会跟着资源包变，旁边自绘的部分却不会变。
-     * 详见 {@link UiTheme#button}。
-     * </p>
-     */
+    // 不用原版 Button：九宫格贴图的灰蓝圆角按钮和本界面不是一套样子，贴图还会跟着资源包变，旁边自绘的不会
     private final int[] backRect = new int[4];
 
-    /** 「重载数值」按钮矩形 */
     private final int[] reloadRect = new int[4];
 
-    /** 「放入物品」槽的矩形 */
     private final int[] filterRect = new int[4];
 
-    /** 「放入物品」槽右侧的清除按钮矩形；只在放了物品时出现 */
     private final int[] filterClearRect = new int[4];
 
-    /** 窄窗口：物品槽挤进搜索框右端，旁边不写说明文字（改为悬停提示） */
     private boolean filterCompact;
 
-    /** 本帧鼠标是否停在物品槽上（由 renderFilterSlot 写入，render 末尾据此画提示） */
     private boolean filterHovered;
 
-    /** 放入物品筛选 */
     private final ItemFilter filter = new ItemFilter();
 
-    /** 背包选择器 */
     private final InventoryPicker picker = new InventoryPicker();
 
-    /**
-     * 搜索框的外框矩形。
-     * <p>
-     * 单独存一份而不是用 {@code searchBox} 自己的边界，是因为
-     * {@code setBordered(false)} 之后 {@code EditBox} 把文本画在
-     * {@code (getX(), getY())}——既不左缩进也不垂直居中。
-     * 要让文本在框里居中，输入框的坐标就必须和视觉外框错开，
-     * 于是「点哪里算点中输入框」也得由外框说了算，而不是输入框自己的边界。
-     * </p>
-     */
+    // setBordered(false) 之后 EditBox 把字画在 (getX(), getY())，不缩进也不居中，输入框坐标得和外框错开，
+    // 所以点没点中输入框也按外框算。
     private final int[] searchRect = new int[4];
 
-    /** 顶部标签页按钮的命中区域，随窗口尺寸重算 */
     private final int[] tabX = new int[Tab.values().length];
 
-    /** 标签页按钮宽度 */
     private final int[] tabWidth = new int[Tab.values().length];
 
-    /** 标签页按钮纵坐标 */
     private int tabY;
 
-    /** 标签页指示条当前的插值位置，用于切换时滑动而不是瞬移 */
     private float indicatorX = -1f;
 
-    /** 标签页指示条当前宽度 */
     private float indicatorW;
 
     private final ThemeMenu themeMenu = new ThemeMenu();
@@ -263,13 +139,12 @@ public final class CodexScreen extends Screen {
         this(false);
     }
 
-    /** @param noIntro 从别的主题切过来时为 true，不播展开动画 */
     public CodexScreen(boolean noIntro) {
         super(Component.translatable("carianstyle.codex.title"));
         this.noIntro = noIntro;
     }
 
-    /** 打开前指定停在哪个标签页、选中哪一项；-1 / null 沿用上次的 */
+    // -1 / null 沿用上次的
     public static void restore(int tabIndex, @Nullable String enchantId, @Nullable String foreignKey) {
         if (tabIndex >= 0 && tabIndex < Tab.values().length) {
             lastTab = Tab.values()[tabIndex];
@@ -317,12 +192,8 @@ public final class CodexScreen extends Screen {
                 contentWidth - LIST_WIDTH - 8, contentHeight);
         togglePanel.setBounds(contentLeft, contentTop, contentWidth, contentHeight);
 
-        // ==================== 顶栏控件 ====================
-
-        // 放入物品槽（20）+ 清除按钮（12）+ 间隙，共 34px。
-        // 窗口够宽时放在搜索框右边；缩放后宽度不到四百左右时，靠右对齐的「返回 / 重载数值」
-        // 会压到它们身上——被盖住的槽还会抢走按钮的点击。这时改从搜索框右端让出位置，
-        // 两组控件在任何宽度下都不重叠
+        // 槽 20 + 间隙 2 + 清除按钮 12。窄窗口里靠右的「返回 / 重载数值」会压到它们身上，被盖住的槽还会抢按钮的点击，
+        // 这时改从搜索框右端让出位置。
         int filterBlock = 20 + 2 + 12;
         // 按钮宽度至少照中文的 62 / 66，文字更长时跟着加宽（英文「Reload Values」放不进 66）
         int backWidth = Math.max(62, this.font.width(Component.translatable("carianstyle.codex.back")) + 12);
@@ -348,13 +219,11 @@ public final class CodexScreen extends Screen {
         setRect(backRect, buttonsLeft, MARGIN + 31, backWidth, 18);
         setRect(reloadRect, this.width - MARGIN - reloadWidth, MARGIN + 31, reloadWidth, 18);
 
-        // 放入物品槽紧挨搜索框右边、与它同高：两者都是「缩小左栏范围」的手段，放在一起
         setRect(filterRect, filterCompact
                 ? leftEnd - 1 - filterBlock
                 : contentLeft + LIST_WIDTH + 8, searchRect[1], 20, 20);
         setRect(filterClearRect, filterRect[0] + filterRect[2] + 2, searchRect[1], 12, 20);
 
-        // 标签页命中区域
         tabY = MARGIN + 4;
         int cursorX = contentLeft;
         for (Tab value : Tab.values()) {
@@ -370,7 +239,6 @@ public final class CodexScreen extends Screen {
 
         refreshList();
 
-        // 恢复上次选中项
         if (lastSelectedId != null && EnchantmentCodex.get(lastSelectedId) != null) {
             selectEnchantment(lastSelectedId);
         } else {
@@ -392,15 +260,6 @@ public final class CodexScreen extends Screen {
         updateWidgetVisibility();
     }
 
-    /**
-     * 写入一个矩形。
-     *
-     * @param rect   目标数组（x, y, w, h）
-     * @param x      左
-     * @param y      上
-     * @param width  宽
-     * @param height 高
-     */
     private static void setRect(int[] rect, int x, int y, int width, int height) {
         rect[0] = x;
         rect[1] = y;
@@ -408,12 +267,8 @@ public final class CodexScreen extends Screen {
         rect[3] = height;
     }
 
-    /**
-     * 按当前搜索词重建左栏列表。
-     */
     private void refreshList() {
         String keyword = searchBox == null ? "" : searchBox.getValue();
-        // 放入物品筛选叠在搜索之上：先按关键字筛，再按物品筛并重新分组
         List<EnchantmentMeta> ownHits = EnchantmentCodex.search(keyword, (CodexTheme) null);
         list.setEntries(filter.apply(ownHits));
         list.select(list.getSelectedId());
@@ -426,18 +281,8 @@ public final class CodexScreen extends Screen {
         foreignList.setEmptyHint(emptyHint(keyword, foreignHits.isEmpty()));
     }
 
-    /**
-     * 列表为空时的提示，按「是搜不到，还是搜到了但放不上去」区分。
-     * <p>
-     * 两个列表各自判断：同一个关键字可能在一边搜到、另一边搜不到。
-     * 搜到了却被物品筛掉时若还说「没有匹配的附魔」，玩家会以为是关键字打错了，
-     * 而真正的答案——「这个附魔上不了这件东西」——正是这个功能要回答的问题。
-     * </p>
-     *
-     * @param keyword     搜索词
-     * @param searchEmpty 按关键字搜索的结果是否为空
-     * @return 提示
-     */
+    // 两个列表各自判断：同一个关键字可能一边搜到、一边搜不到。
+    // 搜到了却被物品筛掉时还说没有匹配，玩家会以为关键字打错了。
     @Nonnull
     private Component emptyHint(@Nonnull String keyword, boolean searchEmpty) {
         if (searchEmpty || !filter.isActive()) {
@@ -448,18 +293,7 @@ public final class CodexScreen extends Screen {
                 : "carianstyle.codex.list.empty_search_fit");
     }
 
-    /**
-     * 选中某个本模组附魔并同步详情面板。
-     *
-     * <p>
-     * 不在这里记历史：历史由 {@link #navigateTo} 统一负责。
-     * 早先这个方法带一个 {@code pushHistory} 参数，两条入口各传各的，
-     * 结果「列表点选记历史、跨页跳转不记」这种不一致要靠调用方自觉——
-     * 把职责收到一处之后就不会再有这个问题。
-     * </p>
-     *
-     * @param id 附魔 id
-     */
+    // 历史统一由 navigateTo 记，这里不记：不然列表点选记不记、跨页跳转记不记要靠调用方自觉
     private void selectEnchantment(@Nullable String id) {
         if (id == null) {
             return;
@@ -474,11 +308,6 @@ public final class CodexScreen extends Screen {
         updateWidgetVisibility();
     }
 
-    /**
-     * 选中一个外部附魔。
-     *
-     * @param key {@code 命名空间:路径}
-     */
     private void selectForeign(@Nullable String key) {
         if (key == null) {
             return;
@@ -492,24 +321,12 @@ public final class CodexScreen extends Screen {
         lastForeignKey = key;
     }
 
-    /**
-     * 按键跳转，自动判断该去哪个标签页。
-     *
-     * <p>
-     * 判据是键里有没有冒号：本模组的附魔用裸 id（{@code gravitas}），
-     * 外部附魔用完整注册名（{@code minecraft:knockback}）。
-     * 这不是巧合——{@code CodexEntry.getKey()} 就是按这个约定设计的，
-     * 正好让跳转不需要额外传一个「目标标签页」参数。
-     * </p>
-     *
-     * @param key 目标键
-     */
+    // 键里有冒号的是外部附魔（minecraft:knockback），本模组的是裸 id（gravitas），CodexEntry.getKey() 就按这个约定
     private void navigateTo(@Nullable String key) {
         if (key == null) {
             return;
         }
-        // 跳转前把当前位置压栈。历史里存的是完整键，而键本身就带着
-        // 「它属于哪个标签页」的信息，所以后退时不必再记一份标签页
+        // 历史里存的是完整键，键本身就带着属于哪个标签页，后退时不用另记标签页
         String current = currentKey();
         if (current != null && !current.equals(key)) {
             history.push(current);
@@ -520,11 +337,6 @@ public final class CodexScreen extends Screen {
         jumpTo(key);
     }
 
-    /**
-     * 不记录历史地跳到某个键。
-     *
-     * @param key 目标键
-     */
     private void jumpTo(@Nullable String key) {
         if (key == null) {
             return;
@@ -538,9 +350,6 @@ public final class CodexScreen extends Screen {
         }
     }
 
-    /**
-     * @return 当前标签页选中的键；不在百科页或未选中时为 null
-     */
     @Nullable
     private String currentKey() {
         if (tab == Tab.CODEX) {
@@ -552,16 +361,6 @@ public final class CodexScreen extends Screen {
         return null;
     }
 
-    /**
-     * 取本帧的装饰色调。
-     *
-     * @return 选中条目的稀有度色；未选中或在特效页时用默认金色
-     */
-    /**
-     * 取当前选中条目的稀有度档位。
-     *
-     * @return 0~3，越大越稀有；未选中时按最低档
-     */
     private int currentRarityOrder() {
         if (tab == Tab.CODEX) {
             EnchantmentMeta meta = EnchantmentCodex.get(list.getSelectedId());
@@ -591,19 +390,7 @@ public final class CodexScreen extends Screen {
         return UiTheme.ACCENT;
     }
 
-    /**
-     * 把稀有度色与基调金色混合。
-     *
-     * <h3>为什么不直接用稀有度色</h3>
-     * <p>
-     * 「普通」的稀有度色是灰褐，直接拿来当装饰色会让整个界面失去金色基调，
-     * 看起来像掉了色而不是「这是个普通附魔」。混入金色之后，
-     * 稀有度只是在基调上偏移一点色相——识别得出来，又不至于换掉整套配色。
-     * </p>
-     *
-     * @param rarityColor 稀有度色
-     * @return 混合后的颜色
-     */
+    // 不直接用稀有度色：普通的稀有度色是灰褐，直接当装饰色整个界面像掉了色；混进金色只偏一点色相
     private static int blendWithAccent(int rarityColor) {
         int ar = (UiTheme.ACCENT >> 16) & 0xFF;
         int ag = (UiTheme.ACCENT >> 8) & 0xFF;
@@ -611,26 +398,17 @@ public final class CodexScreen extends Screen {
         int rr = (rarityColor >> 16) & 0xFF;
         int rg = (rarityColor >> 8) & 0xFF;
         int rb = rarityColor & 0xFF;
-        // 三七开：稀有度主导，金色只保底。
-        // 六四开时「普通」和「极稀有」的结果几乎一样，等于白做
+        // 三七开，稀有度主导、金色只保底；六四开时普通和极稀有混出来几乎一样
         int r = (ar * 3 + rr * 7) / 10;
         int g = (ag * 3 + rg * 7) / 10;
         int b = (ab * 3 + rb * 7) / 10;
         return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
 
-    /**
-     * @return 当前是否处于两个百科页之一
-     */
     private boolean isCodexTab() {
         return tab == Tab.CODEX || tab == Tab.OTHERS;
     }
 
-    /**
-     * 切换标签页。
-     *
-     * @param target 目标标签页
-     */
     private void switchTab(@Nonnull Tab target) {
         if (tab != target) {
             tab = target;
@@ -648,9 +426,6 @@ public final class CodexScreen extends Screen {
         }
     }
 
-    /**
-     * 后退到上一个浏览过的附魔。
-     */
     private void navigateBack() {
         if (history.isEmpty()) {
             return;
@@ -661,10 +436,6 @@ public final class CodexScreen extends Screen {
         updateWidgetVisibility();
     }
 
-    /**
-     * 重载百科索引与数值配置。
-     * <p>供服主改完 JSON 后不重启游戏就能看到新值。</p>
-     */
     private void reloadAll() {
         EnchantmentValues.reload();
         EnchantmentCodex.invalidate();
@@ -678,9 +449,6 @@ public final class CodexScreen extends Screen {
         updateWidgetVisibility();
     }
 
-    /**
-     * 按当前标签页调整控件可见性。
-     */
     private void updateWidgetVisibility() {
         boolean codex = tab == Tab.CODEX || tab == Tab.OTHERS;
         if (searchBox != null) {
@@ -694,30 +462,10 @@ public final class CodexScreen extends Screen {
         // 见 renderHeader 与 mouseClicked
     }
 
-    /**
-     * 当前动画进度：0 = 完全收起，1 = 完全展开。
-     *
-     * @return 缓动后的进度
-     */
-    /**
-     * 遮罩的独立进度。
-     *
-     * <h3>为什么要和面板分开</h3>
-     * <p>
-     * 原来遮罩和面板共用一个进度：遮罩的透明度是线性跟随的，面板的位移却过了缓动曲线。
-     * 收场时面板前半程几乎不动，遮罩却已经淡掉大半——观感就是
-     * <b>「背景先没了，控件还浮在世界上，然后才消失」</b>。
-     * </p>
-     * <p>
-     * 现在遮罩延后到收场进行到 {@value #SCRIM_HOLD} 之后才开始淡。
-     * 顺序变成「面板先滑走 → 背景再淡出」，任何一帧都不会出现控件悬空。
-     * </p>
-     *
-     * @return 遮罩进度，1 为完全不透明
-     */
+    // 遮罩不和面板共用进度：收场时面板前半程几乎不动，遮罩却已经淡掉大半，控件会浮在世界上。
+    // 所以遮罩等收场过了 SCRIM_HOLD 才开始淡。
     private float scrimProgress() {
         if (closingAt == 0L) {
-            // 开场时遮罩先到位，面板再滑进来，观感是「幕布拉上，东西送上台」
             return Math.min(1f, (System.currentTimeMillis() - openedAt) / (ANIM_MS * 0.6f));
         }
         float t = (System.currentTimeMillis() - closingAt) / CLOSE_MS;
@@ -730,11 +478,7 @@ public final class CodexScreen extends Screen {
     private float animProgress() {
         long now = System.currentTimeMillis();
         if (closingAt > 0L) {
-            // 收场用缓入：先几乎不动，再加速离场。
-            //
-            // 原来写的是 1 - easeOutCubic()，那是把缓出曲线倒过来用——
-            // 按下 ESC 的一瞬间界面猛地弹开一大截，然后慢吞吞磨完剩下那点距离，
-            // 观感就是「一顿」。两个方向必须用互为镜像的曲线才顺。
+            // 收场用 easeIn，和开场的 easeOut 互为镜像；用 1 - easeOut 的话按下 ESC 那一下会猛地弹开一大截，再慢慢磨完剩下的
             return 1f - UiTheme.easeInCubic((now - closingAt) / CLOSE_MS);
         }
         return UiTheme.easeOutCubic((now - openedAt) / ANIM_MS);
@@ -760,25 +504,16 @@ public final class CodexScreen extends Screen {
 
         float time = (System.currentTimeMillis() % 600000L) / 1000f;
 
-        // 本帧的装饰色调随选中附魔的稀有度变。
-        //
-        // 界面上金色是固定基调，但「极稀有」和「普通」看起来完全一样，
-        // 稀有度这个信息只体现在一行小字上。让光尘、流光、角标、标题一起换色之后，
-        // 打开一个极稀有附魔时整块界面的气质就变了——这是文字说不出来的东西。
         UiTheme.setTint(currentTint());
 
-        // 遮罩走自己的曲线，收场时比面板晚淡出，避免控件悬空
         float scrim = scrimProgress();
         g.fill(0, 0, this.width, this.height, UiTheme.withAlpha(UiTheme.SCRIM, scrim));
         UiTheme.vignette(g, this.width, this.height, scrim);
 
-        // 黄金树质感：缓缓上升的光尘。密度与速度随稀有度变化，
-        // 光靠颜色区分不够明显——数量和流速是一眼就能感觉到的差别
         int rarity = currentRarityOrder();
         UiTheme.motes(g, 0, 0, this.width, this.height, time,
                 MOTE_COUNT[rarity], scrim * MOTE_ALPHA[rarity], MOTE_SPEED[rarity]);
 
-        // 面板四角的金饰在开场时从零长出来，替代原先那道扫过全屏的光带
         UiTheme.setReveal(closingAt > 0L ? 1f
                 : Math.min(1f, (System.currentTimeMillis() - openedAt) / (ANIM_MS * 1.4f)));
 
@@ -819,7 +554,6 @@ public final class CodexScreen extends Screen {
                     searchBox.getX(), searchBox.getY(), UiTheme.OFF, false);
         }
 
-        // 选择器最后画，压在一切之上
         if (modal && this.minecraft != null && this.minecraft.player != null) {
             picker.render(g, this.font, this.minecraft.player.getInventory(), mouseX, mouseY,
                     filter.getSourceSlot());
@@ -835,14 +569,6 @@ public final class CodexScreen extends Screen {
         g.pose().popPose();
     }
 
-    /**
-     * 绘制顶栏：标题、标签页、统计信息。
-     *
-     * @param g      绘制上下文
-     * @param mouseX 鼠标 X
-     * @param mouseY 鼠标 Y
-     * @param time   当前时间（秒），用于分隔线流光
-     */
     private void renderHeader(@Nonnull GuiGraphics g, int mouseX, int mouseY, float time) {
         int left = MARGIN;
         int right = this.width - MARGIN;
@@ -863,8 +589,6 @@ public final class CodexScreen extends Screen {
                     active ? UiTheme.ACCENT : UiTheme.TEXT, false);
         }
 
-        // 标签页下方的金色指示条：切换时从旧位置滑到新位置。
-        // 瞬移的话，眼睛要重新找一次「现在选的是哪个」；滑动则会被视线自然跟随。
         int targetX = tabX[tab.ordinal()];
         int targetW = tabWidth[tab.ordinal()];
         if (indicatorX < 0f) {
@@ -877,7 +601,6 @@ public final class CodexScreen extends Screen {
         g.fill((int) indicatorX, tabY + 18, (int) (indicatorX + indicatorW), tabY + 20,
                 UiTheme.ACCENT);
 
-        // 搜索框外框：附魔百科与其他附魔两个标签页都有搜索
         if (searchBox != null && searchBox.visible) {
             g.fill(searchRect[0], searchRect[1],
                     searchRect[0] + searchRect[2], searchRect[1] + searchRect[3], UiTheme.PANEL);
@@ -889,12 +612,7 @@ public final class CodexScreen extends Screen {
             renderFilterSlot(g, mouseX, mouseY);
         }
 
-        // 返回：只在真的能返回时才画出来。
-        //
-        // 原来是常驻显示、无处可回时置灰。问题是绝大多数时候它就是灰的——
-        // 一个长期灰着的按钮读起来像装饰或者像坏了，没人会去想它是干嘛的。
-        // 改成按需出现之后，它出现的那一刻恰好就是「你刚跳转过来」的时刻，
-        // 用途不言自明，也不再占着视线。
+        // 返回按钮只在真能返回时才画：常驻置灰的按钮像装饰或者像坏了；按需出现时正好是刚跳转过来的时候，用途不言自明
         if (isCodexTab() && !history.isEmpty()) {
             UiTheme.button(g, this.font, Component.translatable("carianstyle.codex.back"),
                     backRect[0], backRect[1], backRect[2], backRect[3],
@@ -910,7 +628,6 @@ public final class CodexScreen extends Screen {
                     true, mouseX, mouseY);
         }
 
-        // 右侧统计
         Component stat;
         if (tab == Tab.CODEX) {
             stat = Component.translatable("carianstyle.codex.stat.count",
@@ -970,20 +687,7 @@ public final class CodexScreen extends Screen {
         g.pose().popPose();
     }
 
-    /**
-     * 绘制「放入物品」槽及其右侧的说明。
-     *
-     * <h3>说明文字为什么写两行</h3>
-     * <p>
-     * 空着的时候，一个空方框谁也看不懂是干嘛的——第二行直接写出用途「看它能附哪些附魔」。
-     * 放了物品之后第一行是物品名，第二行换成两份百科合计的结果，
-     * 不用切标签页就知道原版那边还有几个能附。
-     * </p>
-     *
-     * @param g      绘制上下文
-     * @param mouseX 鼠标 X
-     * @param mouseY 鼠标 Y
-     */
+    // 说明写两行：空着时第二行写用途，不然一个空方框没人看得懂；放了物品后第二行换成两份百科的合计
     private void renderFilterSlot(@Nonnull GuiGraphics g, int mouseX, int mouseY) {
         int fx = filterRect[0];
         int fy = filterRect[1];
@@ -1001,7 +705,6 @@ public final class CodexScreen extends Screen {
             g.renderItem(stack, fx + 2, fy + 2);
             g.renderItemDecorations(this.font, stack, fx + 2, fy + 2);
 
-            // 清除按钮：一个小「×」，只在放了东西时出现
             int[] c = filterClearRect;
             boolean clearHovered = UiTheme.hit(mouseX, mouseY, c[0], c[1], c[2], c[3]);
             g.fill(c[0], c[1], c[0] + c[2], c[1] + c[3], clearHovered ? UiTheme.PANEL_HOVER : UiTheme.PANEL);
@@ -1010,7 +713,6 @@ public final class CodexScreen extends Screen {
                     clearHovered ? UiTheme.DANGER : UiTheme.TEXT_DIM, false);
             textX = c[0] + c[2] + 6;
         } else {
-            // 空槽里画一个淡淡的加号，表示「可以往这里放东西」
             int cx = fx + fw / 2;
             int cy = fy + fh / 2;
             int plus = hovered ? UiTheme.ACCENT : UiTheme.OFF;
@@ -1048,9 +750,6 @@ public final class CodexScreen extends Screen {
         }
     }
 
-    /**
-     * @return 顶栏那一行合计：可附 N · 被挡 M（有「铁砧过于昂贵」的再加一段）
-     */
     @Nonnull
     private Component filterSummary() {
         if (filter.getExpensiveCount() > 0) {
@@ -1061,17 +760,7 @@ public final class CodexScreen extends Screen {
                 filter.getFitCount(), filter.getBlockedCount());
     }
 
-    /**
-     * 物品槽的悬停提示：空槽时说用途，放了物品时给出合计与操作方式。
-     * <p>
-     * 宽窗口旁边已经写着这些，提示只是重复；但窄窗口下槽旁没有文字，
-     * 不靠提示的话一个带加号的小方框没人知道是干什么的。两种宽度统一都给，行为一致。
-     * </p>
-     *
-     * @param g      绘制上下文
-     * @param mouseX 鼠标 X
-     * @param mouseY 鼠标 Y
-     */
+    // 窄窗口下槽旁边没有字，全靠这个提示；宽窗口旁边虽然写着，也照样给，两种宽度行为一致
     private void renderFilterTooltip(@Nonnull GuiGraphics g, int mouseX, int mouseY) {
         List<Component> lines = new ArrayList<>(3);
         ItemStack stack = filter.getStack();
@@ -1092,9 +781,6 @@ public final class CodexScreen extends Screen {
         g.pose().popPose();
     }
 
-    /**
-     * 打开或收起背包选择器。
-     */
     private void togglePicker() {
         if (picker.isOpen()) {
             picker.close();
@@ -1107,20 +793,11 @@ public final class CodexScreen extends Screen {
                 this.minecraft.player.getInventory());
     }
 
-    /**
-     * 放入某一格的物品。
-     *
-     * @param inventory 玩家背包
-     * @param slot      格子
-     */
     private void putItem(@Nonnull Inventory inventory, int slot) {
         filter.set(inventory.getItem(slot), slot);
         refreshList();
     }
 
-    /**
-     * 取下放入的物品，恢复完整列表。
-     */
     private void clearItem() {
         filter.clear();
         refreshList();
@@ -1151,9 +828,6 @@ public final class CodexScreen extends Screen {
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
-    /**
-     * @return 当前启用的特效数量
-     */
     private static int enabledEffectCount() {
         int count = 0;
         for (VisualEffectType type : VisualEffectType.values()) {
@@ -1242,7 +916,6 @@ public final class CodexScreen extends Screen {
             }
         }
 
-        // 标签页切换
         for (Tab value : Tab.values()) {
             int index = value.ordinal();
             if (UiTheme.hit(mouseX, mouseY, tabX[index], tabY, tabWidth[index], 18)) {
@@ -1254,15 +927,8 @@ public final class CodexScreen extends Screen {
         if (tab == Tab.CODEX) {
             String clickedInList = list.mouseClicked(mouseX, mouseY);
             if (clickedInList != null) {
-                // 列表点选不记历史。
-                //
-                // 早先为了「一致」把它也记了，但两者其实不是一回事：
-                // 在列表里翻看是浏览，左边一直摆着，不需要「回到上一个」；
-                // 而点冲突徽章是跳走——尤其跨标签页时，原来那个附魔在视野里消失了，
-                // 那才需要一条回路。
-                //
-                // 都记的结果是按钮几乎一直亮着，退化成一个「上一次点过什么」的记录，
-                // 反而看不出它是为跳转准备的。
+                // 列表点选不记历史：在列表里翻是浏览，左边一直摆着；点冲突徽章才是跳走，原来那个附魔从视野里消失了，才需要一条回路。
+                // 都记的话返回按钮几乎一直亮着，看不出是为跳转准备的。
                 selectEnchantment(clickedInList);
                 return true;
             }
@@ -1312,31 +978,22 @@ public final class CodexScreen extends Screen {
 
     @Override
     public boolean isPauseScreen() {
-        // 见类注释：不暂停，方便实时预览特效开关效果
+        // 不暂停，开着界面能实时看到特效开关的效果
         return false;
     }
 
-    /**
-     * 特效开关面板（本界面专用，逻辑简单，作为内部类避免多开一个文件）。
-     */
     private static final class TogglePanel {
 
-        /** 分组标题行高 */
         private static final int HEADER_HEIGHT = 22;
 
-        /** 开关行高 */
         private static final int ROW_HEIGHT = 26;
 
-        /** 开关方块尺寸 */
         private static final int BOX_SIZE = 12;
 
-        /** 滚动偏移 */
         private int scroll;
 
-        /** 内容总高度 */
         private int contentHeight;
 
-        /** 本帧记录的开关命中区域 */
         private final List<Object[]> hits = new ArrayList<>();
 
         private int x;
@@ -1344,14 +1001,6 @@ public final class CodexScreen extends Screen {
         private int width;
         private int height;
 
-        /**
-         * 设置布局区域。
-         *
-         * @param x      左
-         * @param y      上
-         * @param width  宽
-         * @param height 高
-         */
         void setBounds(int x, int y, int width, int height) {
             this.x = x;
             this.y = y;
@@ -1359,14 +1008,6 @@ public final class CodexScreen extends Screen {
             this.height = height;
         }
 
-        /**
-         * 绘制面板。
-         *
-         * @param g      绘制上下文
-         * @param font   字体
-         * @param mouseX 鼠标 X
-         * @param mouseY 鼠标 Y
-         */
         void render(@Nonnull GuiGraphics g, @Nonnull Font font,
                     int mouseX, int mouseY) {
             UiTheme.panel(g, x, y, width, height, UiTheme.PANEL);
@@ -1388,24 +1029,10 @@ public final class CodexScreen extends Screen {
             UiTheme.scrollbar(g, x + width - 4, y + 1, height - 2, contentHeight, scroll);
         }
 
-        /**
-         * 绘制一个分组及其下的全部开关。
-         *
-         * @param g          绘制上下文
-         * @param font       字体
-         * @param category   分组
-         * @param cursorY    当前纵坐标
-         * @param left       内容左边界
-         * @param innerWidth 内容宽度
-         * @param mouseX     鼠标 X
-         * @param mouseY     鼠标 Y
-         * @return 绘制后的纵坐标
-         */
         private int renderCategory(@Nonnull GuiGraphics g,
                                    @Nonnull Font font,
                                    @Nonnull VisualEffectType.Category category,
                                    int cursorY, int left, int innerWidth, int mouseX, int mouseY) {
-            // 分组标题 + 「全开 / 全关」快捷按钮
             g.fill(left - 4, cursorY, left + innerWidth + 4, cursorY + HEADER_HEIGHT, UiTheme.PANEL_ALT);
             g.drawString(font, category.getDisplayName(), left, cursorY + 7, UiTheme.ACCENT, false);
 
@@ -1444,19 +1071,6 @@ public final class CodexScreen extends Screen {
             return cursorY + 6;
         }
 
-        /**
-         * 绘制单个特效的开关行。
-         *
-         * @param g          绘制上下文
-         * @param font       字体
-         * @param type       特效类型
-         * @param cursorY    当前纵坐标
-         * @param left       内容左边界
-         * @param innerWidth 内容宽度
-         * @param mouseX     鼠标 X
-         * @param mouseY     鼠标 Y
-         * @return 绘制后的纵坐标
-         */
         private int renderRow(@Nonnull GuiGraphics g,
                               @Nonnull Font font,
                               @Nonnull VisualEffectType type,
@@ -1468,7 +1082,6 @@ public final class CodexScreen extends Screen {
                 g.fill(left - 4, cursorY, left + innerWidth + 4, cursorY + ROW_HEIGHT, UiTheme.PANEL_HOVER);
             }
 
-            // 复选框
             int boxY = cursorY + (ROW_HEIGHT - BOX_SIZE) / 2;
             g.fill(left, boxY, left + BOX_SIZE, boxY + BOX_SIZE,
                     enabled ? UiTheme.ON : UiTheme.PANEL);
@@ -1483,7 +1096,6 @@ public final class CodexScreen extends Screen {
             UiTheme.trimmed(g, font, type.getDescription(), textLeft, cursorY + 14,
                     innerWidth - BOX_SIZE - 90, UiTheme.TEXT_DIM);
 
-            // 信息类特效关闭时给出提示角标
             if (type.isInformational() && !enabled) {
                 Component warn = Component.translatable("carianstyle.codex.effects.info_warning");
                 int warnWidth = font.width(warn);
@@ -1495,13 +1107,6 @@ public final class CodexScreen extends Screen {
             return cursorY + ROW_HEIGHT;
         }
 
-        /**
-         * 处理点击。
-         *
-         * @param mouseX 鼠标 X
-         * @param mouseY 鼠标 Y
-         * @return 是否消费了本次点击
-         */
         boolean mouseClicked(double mouseX, double mouseY) {
             if (!UiTheme.hit(mouseX, mouseY, x, y, width, height)) {
                 return false;
@@ -1525,14 +1130,6 @@ public final class CodexScreen extends Screen {
             return false;
         }
 
-        /**
-         * 处理滚轮。
-         *
-         * @param mouseX 鼠标 X
-         * @param mouseY 鼠标 Y
-         * @param delta  滚轮增量
-         * @return 是否消费了本次事件
-         */
         boolean mouseScrolled(double mouseX, double mouseY, double delta) {
             if (!UiTheme.hit(mouseX, mouseY, x, y, width, height)) {
                 return false;

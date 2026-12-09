@@ -25,26 +25,6 @@ import pers.roinflam.carianstyle.utils.java.random.RandomUtil;
 import pers.roinflam.carianstyle.visual.effect.CarianStyleCombatArtEffects;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 
-/**
- * 不屈附魔
- * <p>v2.1：受击者视角接入怪物附魔触发开关</p>
- * <p>v2.2：免疫成功时触发「不屈壁障」自绘特效</p>
- *
- * <h3>v2.2 为什么要加这个特效</h3>
- * <p>
- * 本附魔的免疫概率是 {@code 缺失血量百分比 × 75%}——残血时接近必定免疫，
- * 但在此之前<b>玩家完全看不出它有没有生效</b>：血条没动，可能是免疫了，
- * 也可能是对方压根没打中，还可能是别的减伤挡下来了。
- * 一个只在真正免疫时出现的视觉反馈，补的正是这个缺口。
- * </p>
- * <p>
- * <b>严格放在 {@code setCanceled(true)} 的同一分支里</b>：概率没中的时候不能播，
- * 否则视觉就在骗人，比没有反馈更糟。
- * </p>
- *
- * @author RoinFlam
- * @version 2.2
- */
 @AutoRegisterEnchantment(
         id = "indomitable",
         category = pers.roinflam.carianstyle.annotation.EnchantmentCategory.COMBAT_SKILL,
@@ -56,18 +36,10 @@ import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 @EventBusSubscriber
 public class EnchantmentIndomitable extends EnchantmentBase {
 
-    // ==================== 可调数值（config/carianstyle/enchantment_values.json）====================
-    // 句柄存为 static final，读取时是一次字段访问，可安全用在伤害/tick 路径上。
-    // 修改数值后请自行同步修改语言文件中的 enchantment.carianstyle.indomitable.desc，
-    //   否则玩家看到的描述会与实际效果不符。
+    // 改了这里的默认值要一起改语言文件里的 enchantment.carianstyle.indomitable.desc，描述里的数是写死的
 
-    /** 本附魔在数值配置文件中的分组键 */
     private static final String VALUE_ID = "indomitable";
 
-    /**
-     * 免疫概率系数：概率 = 已损失生命百分比 × 100 × 本系数
-     * <p>默认 0.75，允许范围 0.0 ~ 1.0。</p>
-     */
     private static final EnchantmentValues.Handle IMMUNE_CHANCE_FACTOR =
             EnchantmentValues.define(VALUE_ID, "immune_chance_factor",
                     0.75D, 0.0D, 1.0D);
@@ -89,7 +61,6 @@ public class EnchantmentIndomitable extends EnchantmentBase {
 
         LivingEntity holder = evt.getEntity();
 
-        // v2.1：怪物附魔触发开关（受击者视角，低血量伤害免疫）
         if (EnchantmentEventHandler.shouldBlockMobTrigger(holder, false)) return;
 
         Enchantment indomitable = EnchantmentRegistry.getEnchantmentByClass(EnchantmentIndomitable.class);
@@ -114,8 +85,7 @@ public class EnchantmentIndomitable extends EnchantmentBase {
         if (RandomUtil.percentageChance(immuneChance)) {
             evt.setCanceled(true);
 
-            // v2.2：免疫真正生效，播放「不屈壁障」自绘特效。
-            // 位置与朝向都取持有者——这是「我把这一下弹回去了」的自身反馈
+            // 只在真免疫时播，概率没中也播的话特效就在骗人
             if (holder.level() instanceof ServerLevel serverLevel) {
                 CarianStyleCombatArtEffects.indomitable(serverLevel, holder);
             }

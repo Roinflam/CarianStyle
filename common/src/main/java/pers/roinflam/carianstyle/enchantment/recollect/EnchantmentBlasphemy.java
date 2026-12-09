@@ -24,36 +24,18 @@ import pers.roinflam.carianstyle.annotation.registry.EnchantmentRegistry;
 import pers.roinflam.carianstyle.tuning.EnchantmentValues;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 
-/**
- * 亵渎附魔
- * <p>v2.2：onLivingDeath 入口接入怪物附魔触发开关</p>
- *
- * @version 2.2
- */
 @AutoRegisterEnchantment(id = "blasphemy", category = pers.roinflam.carianstyle.annotation.EnchantmentCategory.RECOLLECT, rarity = EnchantmentRarity.VERY_RARE, type = EnchantType.WEAPON, slots = {EnchantSlot.MAINHAND})
 @EventBusSubscriber
 public class EnchantmentBlasphemy extends EnchantmentBase {
 
-    // ==================== 可调数值（config/carianstyle/enchantment_values.json）====================
-    // 句柄存为 static final，读取时是一次字段访问，可安全用在伤害/tick 路径上。
-    // 修改数值后请自行同步修改语言文件中的 enchantment.carianstyle.blasphemy.desc，
-    //   否则玩家看到的描述会与实际效果不符。
+    // 改了这里的默认值要一起改语言文件里的 enchantment.carianstyle.blasphemy.desc，描述里的数是写死的
 
-    /** 本附魔在数值配置文件中的分组键 */
     private static final String VALUE_ID = "blasphemy";
 
-    /**
-     * 击杀时按目标最大生命回复自身的比例
-     * <p>默认 0.1，允许范围 0.0 ~ 2.0。</p>
-     */
     private static final EnchantmentValues.Handle HEAL_RATIO =
             EnchantmentValues.define(VALUE_ID, "heal_ratio",
                     0.1D, 0.0D, 2.0D);
 
-    /**
-     * 击杀时恢复的饱食度点数
-     * <p>默认 2，允许范围 0 ~ 20。</p>
-     */
     private static final EnchantmentValues.Handle FOOD_RESTORE =
             EnchantmentValues.define(VALUE_ID, "food_restore",
                     2, 0, 20);
@@ -69,7 +51,6 @@ public class EnchantmentBlasphemy extends EnchantmentBase {
         LivingEntity dead = evt.getEntity();
         if (!killer.isAlive() || dead.equals(killer)) return;
 
-        // v2.2：怪物附魔触发开关（击杀者视角，击杀奖励非濒死触发）
         if (EnchantmentEventHandler.shouldBlockMobTrigger(killer, false)) return;
 
         ItemStack heldItem = killer.getItemInHand(InteractionHand.MAIN_HAND);

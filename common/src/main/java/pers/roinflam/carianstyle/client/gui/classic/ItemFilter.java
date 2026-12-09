@@ -20,72 +20,32 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 百科的「放入物品」筛选：玩家从背包里挑一件东西放上去，列表只留下与它有关的附魔。
- *
- * <h3>放上去的是副本</h3>
- * <p>
- * 百科是普通 {@code Screen}，不是容器界面，服务端根本不知道它开着。
- * 这里拿的是客户端背包里那一格的<b>副本</b>，只用来判定，不移动、不改动任何物品，
- * 也就不需要任何网络包——不存在刷物品或者和服务端对不上的问题。
- * </p>
- *
- * <h3>记住的是格子，不是物品</h3>
- * <p>
- * 关掉百科再打开时，筛选按「上次是哪一格、那一格还是不是同一种东西」恢复，
- * 并且重新读那一格的<b>当前</b>内容。典型用法是：看完能附什么 → 关界面去铁砧附一个 →
- * 回来接着看。若恢复成当初那份副本，刚附上的附魔不会出现，冲突也不会更新，
- * 玩家会以为没附成功。
- * </p>
- *
- * <h3>分组</h3>
- * <p>
- * 筛选时列表按「可以附上 / 铁砧过于昂贵 / 已经有了 / 被已有附魔挡住」分组，组内保持百科原有顺序。
- * 原来的题材分组在这时让位：玩家此刻问的是「这件东西还能附什么」，
- * 答案应该是一眼看到的第一组，而不是散在七八个题材里。
- * </p>
- *
- * @author RoinFlam
- * @version 1.0
- */
+// 拿的是客户端背包那一格的副本，只用来判定，不动物品、不发包。
+// 记的是格子不是物品：关掉去铁砧附完再回来，要读那一格当前的内容，恢复旧副本的话刚附上的不会出现。
+// 筛选时按能不能附分组，题材分组让位：玩家这时问的是这件东西还能附什么。
 public final class ItemFilter {
 
-    /** 上次放入物品的背包格（{@link Inventory#getItem} 的下标），-1 表示没有 */
     private static int lastSlot = -1;
 
-    /** 上次放入的物品种类，用于判断那一格是否已经换成了别的东西 */
     @Nullable
     private static Item lastItem = null;
 
-    /** 当前放入的物品副本；null 表示未启用筛选 */
     @Nullable
     private ItemStack stack;
 
-    /** 来源格子；-1 表示不来自背包（目前不会出现，留给以后） */
     private int sourceSlot = -1;
 
-    /** 判定上下文 */
     @Nullable
     private ItemFit.Context context;
 
-    /** 判定结果缓存，按附魔实例 */
     private final Map<Enchantment, ItemFit> cache = new IdentityHashMap<>();
 
-    /** 两份百科合计：这一件现在就能附上的数量 */
     private int fitCount;
 
-    /** 两份百科合计：被挡住的数量 */
     private int blockedCount;
 
-    /** 两份百科合计：这类物品收、但这一件在铁砧上过于昂贵的数量 */
     private int expensiveCount;
 
-    /**
-     * 放入一件物品。
-     *
-     * @param source 背包里那一格的物品（会复制，不持有原对象）
-     * @param slot   来源格子
-     */
     public void set(@Nonnull ItemStack source, int slot) {
         if (source.isEmpty()) {
             clear();
@@ -100,9 +60,6 @@ public final class ItemFilter {
         recount();
     }
 
-    /**
-     * 取下物品，恢复完整列表。
-     */
     public void clear() {
         if (stack == null) {
             return;
@@ -118,11 +75,6 @@ public final class ItemFilter {
         lastItem = null;
     }
 
-    /**
-     * 界面首次打开时恢复上次的筛选（见类注释「记住的是格子」）。
-     *
-     * @param inventory 玩家背包
-     */
     public void restore(@Nonnull Inventory inventory) {
         int slot = lastSlot;
         Item item = lastItem;
@@ -139,20 +91,8 @@ public final class ItemFilter {
         }
     }
 
-    /**
-     * 每 tick 调一次：来源格子里还是同一种东西、但身上的附魔变了时跟着更新。
-     * <p>
-     * 百科不暂停游戏，开着界面的时候背包仍然会变。换成了别的东西则不跟——
-     * 放上去的那一件是玩家选的，不能被背包的变动悄悄替换掉。
-     * </p>
-     * <p>
-     * 只看附魔、不看耐久和其它标签：多人服里开着百科挨打，盔甲耐久每掉一点都会重建列表，
-     * 列表就会一次次跳回顶部。耐久不影响任何判定，没有理由为它重算。
-     * </p>
-     *
-     * @param inventory 玩家背包
-     * @return 是否发生了更新
-     */
+    // 百科不暂停游戏，开着时背包照样会变。换成别的东西不跟：放上去的那件是玩家选的，不能被悄悄换掉。
+    // 只看附魔、不看耐久：开着百科挨打时盔甲每掉一点耐久都重建列表，列表会一次次跳回顶部。
     public boolean follow(@Nonnull Inventory inventory) {
         if (stack == null || sourceSlot < 0 || sourceSlot >= inventory.getContainerSize()) {
             return false;
@@ -168,78 +108,45 @@ public final class ItemFilter {
         return true;
     }
 
-    /**
-     * 用同一件物品重算一遍（数值表或配置重载之后，宝藏、禁用与否可能变了）。
-     */
     public void reevaluate() {
         if (stack != null) {
             set(stack, sourceSlot);
         }
     }
 
-    /**
-     * @return 是否启用了筛选
-     */
     public boolean isActive() {
         return stack != null;
     }
 
-    /**
-     * @return 放入的物品副本；未启用时为 null
-     */
     @Nullable
     public ItemStack getStack() {
         return stack;
     }
 
-    /**
-     * @return 来源格子；未启用时为 -1
-     */
     public int getSourceSlot() {
         return stack == null ? -1 : sourceSlot;
     }
 
-    /**
-     * @return 放入的是否一叠多于一个
-     */
     public boolean isStackMultiple() {
         return context != null && context.isMultiple();
     }
 
-    /**
-     * @return 放入物品的累计铁砧惩罚
-     */
     public int getBaseRepairCost() {
         return context == null ? 0 : context.getBaseRepairCost();
     }
 
-    /**
-     * @return 两份百科合计这一件现在就能附上的附魔数
-     */
     public int getFitCount() {
         return fitCount;
     }
 
-    /**
-     * @return 两份百科合计这类物品收、但这一件在铁砧上过于昂贵的附魔数
-     */
     public int getExpensiveCount() {
         return expensiveCount;
     }
 
-    /**
-     * @return 两份百科合计被已有附魔挡住的附魔数
-     */
     public int getBlockedCount() {
         return blockedCount;
     }
 
-    /**
-     * 取某个附魔对当前物品的判定。
-     *
-     * @param enchantment 附魔
-     * @return 判定结果；未启用筛选时为 null
-     */
     @Nullable
     public ItemFit fitOf(@Nonnull Enchantment enchantment) {
         if (context == null) {
@@ -253,9 +160,6 @@ public final class ItemFilter {
         return fit;
     }
 
-    /**
-     * 统计两份百科的合计数，给顶栏那一行小字用。
-     */
     private void recount() {
         int[] counts = new int[Group.values().length];
         for (EnchantmentMeta meta : EnchantmentCodex.getAll()) {
@@ -275,12 +179,6 @@ public final class ItemFilter {
         blockedCount = counts[Group.BLOCKED.ordinal()];
     }
 
-    /**
-     * 判定结果落在哪一组。
-     *
-     * @param fit 判定结果
-     * @return 分组；附不上时为 null
-     */
     @Nullable
     private static Group groupOf(@Nonnull ItemFit fit) {
         switch (fit.getStatus()) {
@@ -299,16 +197,7 @@ public final class ItemFilter {
         }
     }
 
-    /**
-     * 给背包选择器用：某件物品上还能附（或还能升级）多少个附魔。
-     * <p>
-     * 选择器打开时对背包每一格各算一次，用来压暗「什么都附不上了」的格子，
-     * 以及在悬停提示里写「还能附 N 个」。不走本对象的缓存，不影响当前筛选。
-     * </p>
-     *
-     * @param candidate 背包里的物品
-     * @return 现在就能附上、或能再升一级的附魔数（与详情卡片的结论一致，见 {@link ItemFit#isActionable()}）
-     */
+    // 不走本对象的缓存，不影响当前筛选
     public static int countUsable(@Nonnull ItemStack candidate) {
         if (candidate.isEmpty()) {
             return 0;
@@ -329,12 +218,6 @@ public final class ItemFilter {
         return count;
     }
 
-    /**
-     * 按当前物品筛选并重新分组。
-     *
-     * @param entries 百科按搜索词筛好的条目（保持原顺序）
-     * @return 筛选后的条目；未启用筛选时原样返回
-     */
     @Nonnull
     public List<? extends CodexEntry> apply(@Nonnull List<? extends CodexEntry> entries) {
         if (context == null) {
@@ -377,9 +260,7 @@ public final class ItemFilter {
         }
     }
 
-    /**
-     * 筛选时的分组，声明顺序即列表顺序。
-     */
+    // 声明顺序就是列表顺序
     private enum Group {
         FITS("carianstyle.codex.fit.group.fits", UiTheme.ON),
         EXPENSIVE("carianstyle.codex.fit.group.expensive", UiTheme.WARN),
@@ -395,13 +276,7 @@ public final class ItemFilter {
         }
     }
 
-    /**
-     * 筛选时的列表条目：内容照搬原条目，只换分组并加上右端说明。
-     * <p>
-     * 键不变，所以列表选中、冲突跳转、后退历史都照常工作——
-     * 它们只认键，不在乎条目是不是被包了一层。
-     * </p>
-     */
+    // 键不变，列表选中、冲突跳转、后退历史只认键，包一层照常工作
     private static final class FitEntry implements CodexEntry {
 
         private final CodexEntry delegate;
@@ -506,15 +381,8 @@ public final class ItemFilter {
             }
         }
 
-        /**
-         * 「可以附上」一组的行备注：按这一件<b>现在实际</b>能走的路写，与详情卡片说法一致。
-         * <p>
-         * 附过魔的物品进不了附魔台，这时写「附魔台」会让玩家拿着东西白跑一趟；
-         * 铁砧嫌贵的也不能算作一条路。
-         * </p>
-         *
-         * @return 语言键
-         */
+        // 按这一件现在实际能走的路写，和详情卡片一致：附过魔的进不了附魔台，写「附魔台」会让玩家白跑一趟；
+        // 铁砧嫌贵的也不算一条路。
         @Nonnull
         private String fitNoteKey() {
             boolean table = fit.isViaTable() && !fit.isStackEnchanted();
@@ -536,11 +404,9 @@ public final class ItemFilter {
                     if (group == Group.EXPENSIVE) {
                         return UiTheme.WARN;
                     }
-                    // 两条路都能走、或附过魔的常规走铁砧，用绿色；只剩一条路的提醒一下
                     String key = fitNoteKey();
                     return key.endsWith("_only") ? UiTheme.WARN : UiTheme.ON;
                 case OWNED:
-                    // 还能升级的用金色，升不了的（被挡、嫌贵、物品不收书）压暗
                     return fit.isActionable() ? UiTheme.ACCENT : UiTheme.TEXT_DIM;
                 case BLOCKED:
                     return UiTheme.DANGER;

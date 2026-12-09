@@ -4,10 +4,7 @@ import net.minecraft.client.gui.GuiGraphics;
 
 import javax.annotation.Nonnull;
 
-/**
- * 卷首那轮月亮：月晕（按分类色着色、随月相变浓淡）、十帧月相、刻度环、点亮的刻度和指等级的亮星。
- * 小号 48 见方（月面直径 28），大号 80 见方（月面直径 52）。
- */
+// 小号 48 见方（月面直径 28），大号 80 见方（月面直径 52）
 public final class MoonDisc {
 
     public static final int SMALL = 48;
@@ -16,7 +13,6 @@ public final class MoonDisc {
     /** 指针一圈 48 步，一级 4 步（刻度环 12 格） */
     public static final int STEPS = 48;
 
-    /** 月晕透明度上限，按月相帧查：蛾眉最淡，满月最浓 */
     private static final float[] GLOW = {0.32f, 0.4f, 0.48f, 0.56f, 0.63f, 0.7f, 0.78f, 0.85f, 0.92f, 1f};
 
     private MoonDisc() {
@@ -51,7 +47,7 @@ public final class MoonDisc {
         }
     }
 
-    /** 刻度环、走过的刻度、指针星；q 是指针所在的步数（0 在正上方，顺时针） */
+    // q 是指针所在的步数，0 在正上方、顺时针
     public static void drawRing(@Nonnull GuiGraphics g, int x, int y, int n, int catColor, int q, float alpha) {
         if (alpha <= 0f) {
             return;

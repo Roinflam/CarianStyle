@@ -20,10 +20,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.function.IntUnaryOperator;
 
-/**
- * 两个详情页共用的正文件：节头间距、点线行、带符号的条目、冲突小牌、物品格、放入物品后的结论卡片。
- * 两页的同一块只留这一份画法，免得改一边忘一边又长得不一样。
- */
+// 两个详情页共用的画法只留这一份，免得改一边忘一边又长得不一样
 public final class DetailSections {
 
     public static final int SECTION_GAP = 10;
@@ -78,10 +75,6 @@ public final class DetailSections {
         return UiTheme.sectionHeader(g, font, title, left, y + SECTION_GAP, innerWidth);
     }
 
-    /**
-     * 标签 …… 值。值太长时在右边那一栏里折行、每行靠右；标签本身就占掉大半行时值整个挪到下一行。
-     * 返回下一行的 y。
-     */
     public static int kv(@Nonnull GuiGraphics g, @Nonnull Font font, @Nonnull Component label,
                          @Nonnull String value, int left, int y, int innerWidth, int valueColor) {
         int labelW = font.width(label);
@@ -113,7 +106,6 @@ public final class DetailSections {
         return Math.max(lineY, y + LINE);
     }
 
-    /** 一条带符号的条目，超宽折行；符号跟着字色走（警示金、压暗灰、其余银星） */
     public static int bullet(@Nonnull GuiGraphics g, @Nonnull Font font, @Nonnull Component text,
                              int left, int y, int innerWidth, int color) {
         String mark = color == UiTheme.WARN || color == UiTheme.DANGER ? "bul_warn"
@@ -126,7 +118,6 @@ public final class DetailSections {
         return y;
     }
 
-    /** 8 高的说明小字，折行按 10 一行；返回最后一行字的下沿 */
     public static int note(@Nonnull GuiGraphics g, @Nonnull Font font, @Nonnull Component text,
                            int left, int y, int innerWidth, int color) {
         List<FormattedCharSequence> lines = font.split(text, Math.max(1, innerWidth));
@@ -143,7 +134,6 @@ public final class DetailSections {
         return Math.min(maxWidth, font.width(text) + 10);
     }
 
-    /** 冲突小牌：本模组的红，外部附魔的灰蓝（点下去会换到「其他附魔」页） */
     public static void chip(@Nonnull GuiGraphics g, @Nonnull Font font, @Nonnull Component text,
                             int x, int y, int width, boolean hovered, boolean foreign) {
         boolean pressed = hovered && Minecraft.getInstance().mouseHandler.isLeftPressed();
@@ -162,7 +152,6 @@ public final class DetailSections {
         g.renderItem(stack, x + 1, y + 1);
     }
 
-    /** 标题行右端的注册 id 牌；放不下（左边越过 minLeft）就不画 */
     public static void idChip(@Nonnull GuiGraphics g, @Nonnull Font font, @Nonnull String id,
                               int left, int y, int innerWidth, int minLeft) {
         int colon = id.indexOf(':');
@@ -182,11 +171,7 @@ public final class DetailSections {
         g.drawString(font, path, textX, y, UiTheme.TEXT_DIM, false);
     }
 
-    /**
-     * 「适用物品种类」整节（含节头，节头上的 10 由调用方空）。种类名在上、物品格在下：
-     * 只看一把钻石剑，判断不出是只能附剑还是剑斧都行，种类名才是直接的回答。
-     * 返回最后一行字的下沿。
-     */
+    // 节头上的 10 由调用方空。种类名放在物品格前面：只看一把钻石剑，看不出是只能附剑还是剑斧都行。
     public static int itemTypes(@Nonnull GuiGraphics g, @Nonnull Font font,
                                 @Nonnull Component categoryName, @Nonnull List<Item> items,
                                 int left, int cursorY, int innerWidth) {
@@ -219,11 +204,7 @@ public final class DetailSections {
                 left, rowY + SLOT + 5, innerWidth, UiTheme.OFF);
     }
 
-    /**
-     * 放入物品后，详情最上面那张「这个附魔对这件东西怎么样」的卡片：玩家放物品进来就是要问这个，
-     * 答案不能埋在描述和数值下面。边框跟结论色，不读字也能先看出大概。
-     * 上空 7 再画；没启用筛选时什么都不画、原样返回。返回卡片下沿。
-     */
+    // 放在详情最上面：玩家放物品进来就是要问这个，答案不能埋在描述和数值下面
     public static int fitCard(@Nonnull GuiGraphics g, @Nonnull Font font, @Nullable ItemFilter filter,
                               @Nonnull Enchantment enchantment, int left, int cursorY, int innerWidth) {
         if (filter == null || !filter.isActive()) {
@@ -345,7 +326,6 @@ public final class DetailSections {
         return top + cardHeight;
     }
 
-    /** 卡片边框：结论色压暗一档，和冲突小牌、页框用的是同一组暗色 */
     private static int verdictEdge(int color) {
         if (color == UiTheme.ON) {
             return 0xFF3F8F5C;
@@ -365,7 +345,7 @@ public final class DetailSections {
         return UiTheme.mix(0xFF0B1030, color, 0.5f);
     }
 
-    /** 「可以附上」时说走哪条路，按这一件现在实际能走的路说，和列表行的备注一致 */
+    // 按这一件现在实际能走的路说，和列表行的备注保持一致
     @Nonnull
     private static Component fitsText(@Nonnull ItemFit fit) {
         boolean table = fit.isViaTable() && !fit.isStackEnchanted();
@@ -410,7 +390,6 @@ public final class DetailSections {
             if (blocker.level != 1 || other.getMaxLevel() != 1) {
                 name.append(" ").append(UiTheme.roman(blocker.level));
             }
-            // 名字用正文亮色、诅咒用红，从灰色的说明里跳出来
             int nameColor = (other.isCurse() ? UiTheme.DANGER : UiTheme.TEXT) & 0xFFFFFF;
             names.append(name.withStyle(style -> style.withColor(nameColor)));
         }

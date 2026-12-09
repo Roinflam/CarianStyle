@@ -25,15 +25,6 @@ import pers.roinflam.carianstyle.tuning.EnchantmentValues;
 import java.util.UUID;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 
-/**
- * 连击附魔
- * <p>v2.2：onDamageAsAttackerHighest 走中央事件分发器，已被 scanEntity 拦截。
- * onLivingDeath 是清理逻辑（清除目标死亡时的连击叠层），不影响触发行为，无需开关。</p>
- * <p>v2.3：加层与增伤要求玩家满蓄力；换目标清层、击杀清理的逻辑不变。</p>
- *
- * @author RoinFlam
- * @version 2.3
- */
 @AutoRegisterEnchantment(
         id = "repeating_thrust",
         category = pers.roinflam.carianstyle.annotation.EnchantmentCategory.COMBAT_SKILL,
@@ -44,26 +35,14 @@ import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 @EventBusSubscriber
 public class EnchantmentRepeatingThrust extends EnchantmentBase {
 
-    // ==================== 可调数值（config/carianstyle/enchantment_values.json）====================
-    // 句柄存为 static final，读取时是一次字段访问，可安全用在伤害/tick 路径上。
-    // 修改数值后请自行同步修改语言文件中的 enchantment.carianstyle.repeating_thrust.desc，
-    //   否则玩家看到的描述会与实际效果不符。
+    // 改了这里的默认值要一起改语言文件里的 enchantment.carianstyle.repeating_thrust.desc，描述里的数是写死的
 
-    /** 本附魔在数值配置文件中的分组键 */
     private static final String VALUE_ID = "repeating_thrust";
 
-    /**
-     * 参与计算的等级上限
-     * <p>默认 10，允许范围 1 ~ 100。</p>
-     */
     private static final EnchantmentValues.Handle LEVEL_CAP =
             EnchantmentValues.define(VALUE_ID, "level_cap",
                     10, 1, 100);
 
-    /**
-     * 每层每级的额外伤害倍率
-     * <p>默认 0.05，允许范围 0.0 ~ 2.0。</p>
-     */
     private static final EnchantmentValues.Handle DAMAGE_PER_STACK_PER_LEVEL =
             EnchantmentValues.define(VALUE_ID, "damage_per_stack_per_level",
                     0.05D, 0.0D, 2.0D);
@@ -97,8 +76,8 @@ public class EnchantmentRepeatingThrust extends EnchantmentBase {
 
         boolean isSameTarget = victimUUID.toString().equals(storedTargetUUID);
 
-        // v2.3：叠层与这一下打多少无关，连点能先攒层再一刀兑现，加层和增伤要求满蓄力。
-        // 换目标清层不受蓄力限制：否则满蓄力打首领、轻点打小怪，首领身上的层数一直保得住
+        // 叠层和这一下打多少无关，连点能先攒层再一刀兑现，所以加层和增伤要满蓄力。
+        // 换目标清层不看蓄力：不然满蓄力打首领、轻点打小怪，首领身上的层数一直保得住。
         if (!isFullyCharged(attacker)) {
             if (!isSameTarget) {
                 EnchantmentDataManager.setData(CURRENT_TARGET_KEY, attackerUUID, victimUUID.toString(), STACK_DURATION);
@@ -125,9 +104,6 @@ public class EnchantmentRepeatingThrust extends EnchantmentBase {
         if (evt.getEntity().level().isClientSide) {
             return;
         }
-
-        // 清理类逻辑：目标死亡时清除其攻击者的连击叠层。
-        // 此处不影响附魔触发行为，无需接入怪物附魔开关。
 
         LivingEntity dead = evt.getEntity();
         UUID deadUUID = dead.getUUID();

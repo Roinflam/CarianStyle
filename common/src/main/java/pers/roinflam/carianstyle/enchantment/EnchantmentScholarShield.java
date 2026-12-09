@@ -23,16 +23,6 @@ import pers.roinflam.carianstyle.init.CarianStyleEnchantments;
 import pers.roinflam.carianstyle.tuning.EnchantmentValues;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 
-/**
- * 学者盾附魔
- * <p>v2.2：受击反伤+受击减伤双向入口接入怪物附魔触发开关</p>
- * <p>v2.3：onLivingAttack 反伤入口新增 ThreadLocal 重入保护，
- * 阻断双方同时举学者盾对攻时反伤伤害互相触发对方反伤、形成来回反弹的事件级联。
- * 单次反伤与减伤逻辑（含被反伤者举盾减免反伤）完全保留，仅阻断连锁二次反伤。</p>
- *
- * @author RoinFlam
- * @version 2.3
- */
 @AutoRegisterEnchantment(
         id = "scholar_shield",
         category = pers.roinflam.carianstyle.annotation.EnchantmentCategory.GENERAL,
@@ -43,42 +33,21 @@ import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 @EventBusSubscriber
 public class EnchantmentScholarShield extends EnchantmentBase {
 
-    // ==================== 可调数值（config/carianstyle/enchantment_values.json）====================
-    // 句柄存为 static final，读取时是一次字段访问，可安全用在伤害/tick 路径上。
-    // 修改数值后请自行同步修改语言文件中的 enchantment.carianstyle.scholar_shield.desc，
-    //   否则玩家看到的描述会与实际效果不符。
+    // 改了这里的默认值要一起改语言文件里的 enchantment.carianstyle.scholar_shield.desc，描述里的数是写死的
 
-    /** 本附魔在数值配置文件中的分组键 */
     private static final String VALUE_ID = "scholar_shield";
 
-    /**
-     * 每级反弹给攻击者的伤害比例
-     * <p>默认 0.1，允许范围 0.0 ~ 5.0。</p>
-     */
     private static final EnchantmentValues.Handle REFLECT_PER_LEVEL =
             EnchantmentValues.define(VALUE_ID, "reflect_per_level",
                     0.1D, 0.0D, 5.0D);
 
-    /**
-     * 每级的减伤比例
-     * <p>默认 0.075，允许范围 0.0 ~ 1.0。</p>
-     */
     private static final EnchantmentValues.Handle REDUCTION_PER_LEVEL =
             EnchantmentValues.define(VALUE_ID, "reduction_per_level",
                     0.075D, 0.0D, 1.0D);
 
 
-    /**
-     * 线程级重入保护标记。
-     * <p>
-     * 当本线程正在执行学者盾反伤时置为 {@code true}。
-     * 反伤使用带攻击者实体的 mobAttack 伤害源，会再次进入 {@link #onLivingAttack}，
-     * 若被反伤者也举着学者盾则会再次反伤，形成来回反弹。
-     * 此标记在 onLivingAttack 入口拦截，确保反伤只发生一次。
-     * 注意：减伤监听器 {@link #onLivingHurt} 不受此标记影响，
-     * 被反伤者举盾减免反伤的正常效果完整保留。
-     * </p>
-     */
+    // 反伤用 mobAttack 伤害源，会再进 onLivingAttack，两边都举学者盾时会来回反弹。
+    // 只拦连锁反伤，onLivingHurt 的举盾减伤照算。
     private static final ThreadLocal<Boolean> PROCESSING_RETALIATION = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
     public EnchantmentScholarShield() {
@@ -94,8 +63,6 @@ public class EnchantmentScholarShield extends EnchantmentBase {
             return;
         }
 
-        // v2.3：重入保护 —— 若当前线程正在执行学者盾反伤，直接跳过，
-        // 阻断双方举盾对攻时的连锁二次反伤
         if (PROCESSING_RETALIATION.get()) {
             return;
         }
@@ -106,7 +73,6 @@ public class EnchantmentScholarShield extends EnchantmentBase {
 
         LivingEntity victim = evt.getEntity();
 
-        // v2.2：怪物附魔触发开关（受击者视角，反伤）
         if (EnchantmentEventHandler.shouldBlockMobTrigger(victim, false)) return;
 
         if (!victim.isUsingItem()) {
@@ -127,8 +93,6 @@ public class EnchantmentScholarShield extends EnchantmentBase {
         level = applyLevelLimit(scholarShield, level, 10);
         if (level <= 0) return;
 
-        // v2.3：反伤期间置位重入标记，确保反伤伤害不会再次触发反伤；
-        // try-finally 保证标记可靠复位，避免标记滞留导致学者盾反伤永久失效
         PROCESSING_RETALIATION.set(Boolean.TRUE);
         try {
             attacker.hurt(attacker.damageSources().mobAttack(victim), evt.getAmount() * level * (float) REFLECT_PER_LEVEL.get());
@@ -149,7 +113,6 @@ public class EnchantmentScholarShield extends EnchantmentBase {
 
         LivingEntity victim = evt.getEntity();
 
-        // v2.2：怪物附魔触发开关（受击者视角，减伤）
         if (EnchantmentEventHandler.shouldBlockMobTrigger(victim, false)) return;
 
         if (!victim.isUsingItem()) {

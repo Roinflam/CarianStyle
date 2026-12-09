@@ -14,69 +14,31 @@ import java.util.Arrays;
 import java.util.List;
 import pers.roinflam.carianstyle.platform.Services;
 
-/**
- * 百科的背包选择器：弹出玩家背包的格子，点一件就把它放进「放入物品」槽。
- *
- * <h3>为什么不做成真正的物品栏</h3>
- * <p>
- * 真的能拖物品的界面得是容器界面，要服务端开一个菜单、要网络同步，
- * 百科还得从普通界面改成容器界面——为了「看一眼能附什么」动这么大不值，
- * 还平白多出刷物品、物品卡在界面里之类的风险。
- * 这里只读客户端背包、只拿副本，玩家的东西一件都不会动。
- * </p>
- *
- * <h3>排布</h3>
- * <p>
- * 第一行：头、胸、腿、脚四件盔甲，最右是副手；中间三行是背包；最下一行是快捷栏。
- * 与原版物品栏同一个上下顺序，玩家不用重新找东西在哪。当前手持的那一格底部有一道金线。
- * </p>
- *
- * <h3>压暗</h3>
- * <p>
- * 打开时对每一格算一次「还能附（或还能升级）几个附魔」，为 0 的格子压暗。
- * 一眼就能看出背包里哪些东西值得点开，不用挨个试。压暗的格子仍然可以点——
- * 玩家也许就是想确认「为什么这件什么都附不上」。
- * </p>
- *
- * @author RoinFlam
- * @version 1.0
- */
+// 不做成真正的物品栏：能拖物品的得是容器界面，要服务端开菜单、要网络同步，为了看一眼能附什么不值，还多出刷物品的风险。
+// 只读客户端背包、只拿副本。附不上东西的格子压暗但照样能点，玩家也许就是想确认为什么这件什么都附不上。
 final class InventoryPicker {
 
-    /** {@link #mouseClicked} 的返回值：点在选择器里但没选中东西（或选择器没开） */
     static final int CONSUMED = -1;
 
-    /** {@link #mouseClicked} 的返回值：点了「清除」 */
     static final int CLEAR = -2;
 
-    /** {@link #mouseClicked} 的返回值：点在选择器外面，选择器已关闭 */
     static final int DISMISSED = -3;
 
-    /** 格子边长 */
     private static final int CELL = 18;
 
-    /** 面板内边距 */
     private static final int PAD = 6;
 
-    /** 标题行高 */
     private static final int TITLE_HEIGHT = 14;
 
-    /** 分区之间的空隙 */
     private static final int GAP = 4;
 
-    /**
-     * 整个选择器在深度上抬高的量。
-     * <p>
-     * 详情面板里也画着物品图标（「适用物品」那一排），物品模型画在 z≈150 附近，
-     * 而普通的 {@code fill} 画在 z=0——不抬高的话，那些图标会从选择器的背景里透出来。
-     * </p>
-     */
+    // 详情里的物品图标画在 z≈150 附近，fill 在 z=0，不抬高的话那些图标会从选择器底下透出来
     private static final float Z_LIFT = 200f;
 
-    /** 背包格子总数：36 个主格 + 4 件盔甲 + 副手，下标与 {@link Inventory#getItem} 一致 */
+    // 36 个主格 + 4 件盔甲 + 副手，下标同 Inventory#getItem
     private static final int SLOT_COUNT = 41;
 
-    /** 第一行的格子：盔甲头到脚（36~39 是脚到头，倒过来），-1 为空位，最右是副手 */
+    // 盔甲从头到脚排，36~39 是脚到头所以倒过来；-1 是空位，最右是副手
     private static final int[] TOP_ROW = {39, 38, 37, 36, -1, -1, -1, -1, 40};
 
     private boolean open;
@@ -86,31 +48,16 @@ final class InventoryPicker {
     private int width;
     private int height;
 
-    /** 「清除」按钮矩形（x, y, w, h）；宽为 0 表示没画 */
     private final int[] clearRect = new int[4];
 
-    /** 打开时每一格的物品对象，用于发现格子里换了东西、需要重算 */
     private final ItemStack[] seen = new ItemStack[SLOT_COUNT];
 
-    /** 每一格还能附的附魔数；-1 为空格 */
     private final int[] usable = new int[SLOT_COUNT];
 
-    /**
-     * @return 是否打开
-     */
     boolean isOpen() {
         return open;
     }
 
-    /**
-     * 打开选择器。
-     *
-     * @param anchorX      锚点左（「放入物品」槽的左边缘）
-     * @param anchorY      锚点上（槽的下边缘再往下留点空）
-     * @param screenWidth  屏幕宽
-     * @param screenHeight 屏幕高
-     * @param inventory    玩家背包
-     */
     void open(int anchorX, int anchorY, int screenWidth, int screenHeight, @Nonnull Inventory inventory) {
         width = PAD * 2 + CELL * 9;
         height = PAD + TITLE_HEIGHT + CELL + GAP + CELL * 3 + GAP + CELL + PAD;
@@ -125,46 +72,21 @@ final class InventoryPicker {
         open = true;
     }
 
-    /**
-     * 关闭选择器。
-     */
     void close() {
         open = false;
-        // 不留着物品引用：选择器关了，这些副本没有任何用处
         Arrays.fill(seen, null);
     }
 
-    /**
-     * @param mouseX 鼠标 X
-     * @param mouseY 鼠标 Y
-     * @return 鼠标是否在选择器范围内
-     */
     boolean contains(double mouseX, double mouseY) {
         return open && UiTheme.hit(mouseX, mouseY, x, y, width, height);
     }
 
-    /**
-     * 重算一格的可附数量。
-     *
-     * @param inventory 背包
-     * @param slot      格子
-     */
     private void refreshSlot(@Nonnull Inventory inventory, int slot) {
         ItemStack stack = slot < inventory.getContainerSize() ? inventory.getItem(slot) : ItemStack.EMPTY;
         seen[slot] = stack;
         usable[slot] = stack.isEmpty() ? -1 : ItemFilter.countUsable(stack);
     }
 
-    /**
-     * 绘制选择器。
-     *
-     * @param g           绘制上下文
-     * @param font        字体
-     * @param inventory   玩家背包
-     * @param mouseX      鼠标 X
-     * @param mouseY      鼠标 Y
-     * @param currentSlot 当前放入物品的来源格子；-1 表示没有
-     */
     void render(@Nonnull GuiGraphics g, @Nonnull Font font, @Nonnull Inventory inventory,
                 int mouseX, int mouseY, int currentSlot) {
         if (!open) {
@@ -173,7 +95,6 @@ final class InventoryPicker {
         g.pose().pushPose();
         g.pose().translate(0f, 0f, Z_LIFT);
 
-        // 投影：选择器浮在内容之上，给一圈暗边让它和底下的列表分开
         g.fill(x - 2, y - 2, x + width + 2, y + height + 2, 0x66000000);
         UiTheme.panel(g, x, y, width, height, UiTheme.PANEL);
         UiTheme.corners(g, x, y, width, height, 6, UiTheme.ACCENT);
@@ -223,11 +144,6 @@ final class InventoryPicker {
         clearRect[3] = rh;
     }
 
-    /**
-     * 画一行格子。
-     *
-     * @return 悬停中的格子；这一行没有悬停时原样返回传入值
-     */
     private int renderRow(@Nonnull GuiGraphics g, @Nonnull Font font, @Nonnull Inventory inventory,
                           @Nonnull int[] slots, int rowY, int mouseX, int mouseY,
                           int currentSlot, int hoveredSlot) {
@@ -239,7 +155,6 @@ final class InventoryPicker {
             int cellX = x + PAD + c * CELL;
             ItemStack stack = slot < inventory.getContainerSize() ? inventory.getItem(slot) : ItemStack.EMPTY;
             if (stack != seen[slot]) {
-                // 选择器开着的时候背包变了（捡到东西、被打掉耐久）：只重算这一格
                 refreshSlot(inventory, slot);
             }
 
@@ -274,13 +189,7 @@ final class InventoryPicker {
         return hoveredSlot;
     }
 
-    /**
-     * 物品原本的提示框，末尾加一行「还能附几个」。
-     * <p>
-     * 用带 {@code ItemStack} 的那个重载：Forge 的提示框事件、以及整合包里改提示框样式的模组
-     * 都认这个，画出来和玩家在物品栏里看到的一样。
-     * </p>
-     */
+    // 用带 ItemStack 的重载：Forge 的提示框事件和改提示框样式的模组都认这个，画出来和物品栏里看到的一样
     private static void renderTooltip(@Nonnull GuiGraphics g, @Nonnull Font font, @Nonnull ItemStack stack,
                                       int usable, int mouseX, int mouseY) {
         List<Component> lines = new ArrayList<>(Screen.getTooltipFromItem(Minecraft.getInstance(), stack));
@@ -293,14 +202,6 @@ final class InventoryPicker {
         Services.client().renderItemTooltip(g, font, lines, stack.getTooltipImage(), stack, mouseX, mouseY);
     }
 
-    /**
-     * 处理点击。
-     *
-     * @param mouseX    鼠标 X
-     * @param mouseY    鼠标 Y
-     * @param inventory 玩家背包
-     * @return 选中的格子下标（≥0），或 {@link #CLEAR} / {@link #CONSUMED} / {@link #DISMISSED}
-     */
     int mouseClicked(double mouseX, double mouseY, @Nonnull Inventory inventory) {
         if (!open) {
             return CONSUMED;
@@ -319,11 +220,7 @@ final class InventoryPicker {
         return CONSUMED;
     }
 
-    /**
-     * 反查鼠标下的格子。与 {@link #render} 用同一套排布常量。
-     *
-     * @return 格子下标；不在任何格子上时为 -1
-     */
+    // 和 render 用同一套排布常量，改排布要两边一起改
     private int slotAt(double mouseX, double mouseY) {
         int col = (int) Math.floor((mouseX - (x + PAD)) / CELL);
         if (col < 0 || col >= 9) {

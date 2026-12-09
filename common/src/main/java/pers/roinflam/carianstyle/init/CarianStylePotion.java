@@ -6,12 +6,7 @@ import pers.roinflam.carianstyle.potion.*;
 
 import java.util.function.Supplier;
 
-/**
- * 模组药水效果注册类
- */
 public class CarianStylePotion {
-
-    // ==================== 显示图标的药水效果 ====================
 
     public static final Supplier<MobEffectScarletRot> SCARLET_ROT =
             CarianContent.register(Registries.MOB_EFFECT, "scarlet_rot", () -> new MobEffectScarletRot(true, 0xbf2000));

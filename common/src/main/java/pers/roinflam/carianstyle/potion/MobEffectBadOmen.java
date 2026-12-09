@@ -14,16 +14,6 @@ import pers.roinflam.carianstyle.init.CarianStylePotion;
 import javax.annotation.Nonnull;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 
-/**
- * 不祥预感药水效果
- * <p>
- * 效果：
- * - 攻击伤害降低20%
- * - 攻击速度降低20%
- * - 受到伤害增加25%
- * - 治疗量减少50%
- * </p>
- */
 @EventBusSubscriber
 public class MobEffectBadOmen extends IconBase {
 
@@ -44,9 +34,6 @@ public class MobEffectBadOmen extends IconBase {
         );
     }
 
-    /**
-     * 受到伤害增加25%
-     */
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onLivingHurt(@Nonnull LivingHurtEvent evt) {
         if (evt.getEntity().level().isClientSide) {
@@ -59,9 +46,6 @@ public class MobEffectBadOmen extends IconBase {
         }
     }
 
-    /**
-     * 治疗量减少50%
-     */
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onLivingHeal(@Nonnull LivingHealEvent evt) {
         if (evt.getEntity().level().isClientSide) {

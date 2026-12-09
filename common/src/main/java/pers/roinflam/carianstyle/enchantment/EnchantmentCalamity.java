@@ -26,14 +26,6 @@ import java.util.List;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 import pers.roinflam.carianstyle.event.PlayerTickEvent;
 
-/**
- * 灾厄附魔（诅咒）
- * <p>v2.2：LivingHurt受击者视角入口接入怪物附魔触发开关。
- * onPlayerTick 玩家专属，无需检查。</p>
- *
- * @author RoinFlam
- * @version 2.2
- */
 @AutoRegisterEnchantment(
         id = "calamity",
         category = pers.roinflam.carianstyle.annotation.EnchantmentCategory.GENERAL,
@@ -45,34 +37,18 @@ import pers.roinflam.carianstyle.event.PlayerTickEvent;
 @EventBusSubscriber
 public class EnchantmentCalamity extends EnchantmentBase {
 
-    // ==================== 可调数值（config/carianstyle/enchantment_values.json）====================
-    // 句柄存为 static final，读取时是一次字段访问，可安全用在伤害/tick 路径上。
-    // 修改数值后请自行同步修改语言文件中的 enchantment.carianstyle.calamity.desc，
-    //   否则玩家看到的描述会与实际效果不符。
+    // 改了这里的默认值要一起改语言文件里的 enchantment.carianstyle.calamity.desc，描述里的数是写死的
 
-    /** 本附魔在数值配置文件中的分组键 */
     private static final String VALUE_ID = "calamity";
 
-    /**
-     * 参与计算的等级上限
-     * <p>默认 10，允许范围 1 ~ 100。</p>
-     */
     private static final EnchantmentValues.Handle LEVEL_CAP =
             EnchantmentValues.define(VALUE_ID, "level_cap",
                     10, 1, 100);
 
-    /**
-     * 灾祸生效时的伤害倍率
-     * <p>默认 1.5，允许范围 0.0 ~ 10.0。</p>
-     */
     private static final EnchantmentValues.Handle DAMAGE_MULTIPLIER =
             EnchantmentValues.define(VALUE_ID, "damage_multiplier",
                     1.5D, 0.0D, 10.0D);
 
-    /**
-     * 每 tick 的触发概率（百分比）
-     * <p>默认 2.0，允许范围 0.0 ~ 100.0。</p>
-     */
     private static final EnchantmentValues.Handle TRIGGER_CHANCE =
             EnchantmentValues.define(VALUE_ID, "trigger_chance",
                     2.0D, 0.0D, 100.0D);
@@ -87,7 +63,6 @@ public class EnchantmentCalamity extends EnchantmentBase {
             return 0;
         }
 
-        // v-cache：走中央装备缓存
         int totalLevel = EnchantmentEventHandler.armorTotal(entity, calamity);
         totalLevel = applyLevelLimit(calamity, totalLevel, LEVEL_CAP.getInt());
         return totalLevel;
@@ -99,8 +74,7 @@ public class EnchantmentCalamity extends EnchantmentBase {
             return 0;
         }
 
-        // v-cache：走中央装备缓存。原来还数主手，可本附魔只能上胸甲，主手有它只会是手里另拿了一件胸甲，
-        // 穿一件拿一件就叠两份；拿在手上的护甲不算（见 EnchantmentBase#worksIn），只数四个护甲槽
+        // 只数四个护甲槽：本附魔只能上胸甲，连主手一起数的话穿一件、手里再拿一件就叠两份
         int totalLevel = EnchantmentEventHandler.armorTotal(entity, calamity);
 
         totalLevel = applyLevelLimit(calamity, totalLevel, LEVEL_CAP.getInt());
@@ -115,7 +89,6 @@ public class EnchantmentCalamity extends EnchantmentBase {
 
         LivingEntity victim = evt.getEntity();
 
-        // v2.2：怪物附魔触发开关（受击者视角）
         if (EnchantmentEventHandler.shouldBlockMobTrigger(victim, false)) return;
 
         int totalLevel = getArmorLevel(victim);

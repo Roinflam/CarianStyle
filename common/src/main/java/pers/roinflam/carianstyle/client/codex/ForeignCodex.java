@@ -20,68 +20,27 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * 原版及其它模组附魔的百科索引。
- *
- * <h3>与 {@link EnchantmentCodex} 的关系</h3>
- * <p>
- * 两者是<b>并列</b>的两份索引，各自服务一个标签页；冲突关系则是<b>互通</b>的：
- * 本模组附魔的详情里能点开原版的「击退」，原版「击退」的详情里也能点回「重力」。
- * </p>
- * <p>
- * 互通靠的是同一套判定——{@code isCompatibleWith}。这一点很重要：
- * 如果两边各自维护一份冲突表，迟早会出现「A 说与 B 冲突、B 说不冲突」的矛盾，
- * 而玩家会以为是百科出错。共用同一个判定源就不存在这个问题。
- * </p>
- *
- * <h3>构建开销</h3>
- * <p>
- * 设外部附魔 N 个（原版 40 左右，装了附魔类模组可能到几百）：
- * 两两互测是 N²，加上与本模组 113 个的互测。N=200 时约 6.2 万次
- * {@code isCompatibleWith}，在客户端首次打开界面时跑一次，几十毫秒量级。
- * </p>
- * <p>
- * 之所以敢这么算，是因为它<b>只在客户端、只跑一次</b>，
- * 而换来的是完全准确的冲突关系——手写规则表在装了未知模组时必然出错。
- * </p>
- *
- * @author RoinFlam
- * @version 1.0
- */
+// 冲突关系和 EnchantmentCodex 共用 isCompatibleWith 实测，不各自维护一份表，免得两边说法对不上。
+// 外部附魔 N 个时两两互测是 N²，N=200 约 6.2 万次，只在客户端第一次打开界面时跑一次，几十毫秒。
 public final class ForeignCodex {
 
-    /** 构建锁 */
     private static final Object BUILD_LOCK = new Object();
 
-    /** 键 -> 元数据 */
     private static Map<String, ForeignMeta> byKey = Collections.emptyMap();
 
-    /** 排好序的完整列表 */
     private static List<ForeignMeta> ordered = Collections.emptyList();
 
-    /** 是否已构建 */
     private static volatile boolean built = false;
 
     private ForeignCodex() {
     }
 
-    /**
-     * 取全部外部附魔（已排序）。
-     *
-     * @return 不可修改的列表
-     */
     @Nonnull
     public static List<ForeignMeta> getAll() {
         ensureBuilt();
         return ordered;
     }
 
-    /**
-     * 按键精确查找。
-     *
-     * @param key {@code 命名空间:路径}
-     * @return 元数据；不存在时返回 null
-     */
     @Nullable
     public static ForeignMeta get(@Nullable String key) {
         if (key == null) {
@@ -91,12 +50,6 @@ public final class ForeignCodex {
         return byKey.get(key);
     }
 
-    /**
-     * 按关键字筛选。
-     *
-     * @param keyword 关键字，可为 null 或空串
-     * @return 匹配结果
-     */
     @Nonnull
     public static List<ForeignMeta> search(@Nullable String keyword) {
         ensureBuilt();
@@ -110,18 +63,12 @@ public final class ForeignCodex {
         return result;
     }
 
-    /**
-     * 让索引失效，下次访问时重建。
-     */
     public static void invalidate() {
         synchronized (BUILD_LOCK) {
             built = false;
         }
     }
 
-    /**
-     * 确保索引已构建（惰性，双重检查）。
-     */
     private static void ensureBuilt() {
         if (built) {
             return;
@@ -135,13 +82,9 @@ public final class ForeignCodex {
         }
     }
 
-    /**
-     * 扫描注册表构建索引。
-     */
     private static void build() {
         long start = System.currentTimeMillis();
 
-        // 本模组的附魔实例集合，用于把它们从「外部」里排除掉
         Set<Enchantment> ours = new HashSet<>(CarianStyleEnchantments.ENCHANTMENTS);
 
         Map<String, ForeignMeta> keyMap = new HashMap<>();
@@ -153,9 +96,7 @@ public final class ForeignCodex {
             Enchantment enchantment = entry.getValue();
             ResourceLocation id = entry.getKey().location();
 
-            // 本模组的附魔归「附魔百科」标签页，这里只收其余的。
-            // 用实例集合判断而不是比较命名空间——万一有人把本模组的附魔
-            // 注册到别的命名空间下，实例判断仍然准确
+            // 实例和命名空间都判：本模组的附魔万一注册在别的命名空间下也排得掉
             if (ours.contains(enchantment) || Reference.MOD_ID.equals(id.getNamespace())) {
                 continue;
             }
@@ -168,7 +109,6 @@ public final class ForeignCodex {
 
         buildConflicts(list);
 
-        // 排序：原版在最前，其余模组按命名空间字母序；组内稀有度由低到高，再按名称
         list.sort((a, b) -> {
             int groupCmp = compareNamespace(a.getGroupKey(), b.getGroupKey());
             if (groupCmp != 0) {
@@ -188,13 +128,7 @@ public final class ForeignCodex {
                 list.size(), System.currentTimeMillis() - start);
     }
 
-    /**
-     * 实测并记录冲突关系。
-     *
-     * @param list 全部外部附魔
-     */
     private static void buildConflicts(@Nonnull List<ForeignMeta> list) {
-        // 外部附魔之间
         for (ForeignMeta meta : list) {
             Enchantment self = meta.getEnchantment();
             for (ForeignMeta other : list) {
@@ -207,9 +141,7 @@ public final class ForeignCodex {
             }
         }
 
-        // 与本模组的附魔。这一份是双向的入口：
-        // EnchantmentCodex 那边已经记录了「本模组 -> 外部」，
-        // 这里记录「外部 -> 本模组」，两个标签页才能互相跳转
+        // 这里记「外部 → 本模组」，EnchantmentCodex 那边记的是反方向，两个标签页才能互相跳转
         for (EnchantmentMeta ours : EnchantmentCodex.getAll()) {
             Enchantment enchantment = ours.getEnchantment();
             for (ForeignMeta meta : list) {
@@ -220,13 +152,6 @@ public final class ForeignCodex {
         }
     }
 
-    /**
-     * 命名空间排序：原版永远在最前。
-     *
-     * @param a 命名空间 A
-     * @param b 命名空间 B
-     * @return 比较结果
-     */
     private static int compareNamespace(@Nonnull String a, @Nonnull String b) {
         boolean va = "minecraft".equals(a);
         boolean vb = "minecraft".equals(b);

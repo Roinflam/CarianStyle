@@ -24,105 +24,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * 附魔数值配置：把散落在各附魔类里的硬编码数字集中到一个可编辑的 JSON 文件。
- *
- * <h3>为什么不用 Forge 的 TOML 配置</h3>
- * <p>
- * 现有的 {@code ConfigLoader} 用的是 {@code ForgeConfigSpec}，它要求所有配置项
- * 在 spec 构建期（模组构造函数）就全部声明完毕。而附魔的数值声明发生在
- * <b>各附魔类的静态初始化</b>期间——那时 spec 早已 build，无法再追加。
- * </p>
- * <p>
- * 若强行把 113 个附魔的全部数值写进 {@code ConfigLoader}，那个文件会膨胀到
- * 几千行，且每加一个附魔都要改两处（附魔类 + ConfigLoader），必然遗漏。
- * 因此这里用独立的 JSON：附魔类<b>就近声明</b>自己的数值，文件由本类自动生成与合并。
- * </p>
- *
- * <h3>文件位置与生成规则</h3>
- * <p>
- * {@code config/carianstyle/enchantment_values.json}
- * </p>
- * <ul>
- *   <li>首次启动：按各附魔声明的默认值全量生成；</li>
- *   <li>后续启动：<b>保留服主已改的值</b>，只补进新增的键；</li>
- *   <li>模组更新改了某项的默认值时，文件里这一项的值若仍等于文件记下的旧默认值（服主没改过），
- *       就跟着换成新默认值——否则调平衡只对新装的服生效，老服永远停在旧数值上；
- *       服主改过的值（与记下的旧默认值不同）照旧保留；</li>
- *   <li>被删除的附魔遗留的键会保留在文件里但不生效，方便回滚，不会静默丢失；</li>
- *   <li>越界的值在加载时 clamp 到声明的 [min, max] 并打警告，不会因为手滑写错崩服。</li>
- * </ul>
- *
- * <h3>关于物品描述</h3>
- * <p>
- * 本系统只改<b>行为数值</b>，不会自动改附魔的说明文字。
- * 语言文件里的 {@code enchantment.carianstyle.xxx.desc} 是静态文本，
- * 服主/整合包作者调整数值后<b>需要自行同步修改语言文件</b>，
- * 否则玩家看到的描述会与实际效果对不上。
- * 生成的 JSON 头部与百科界面都会重复提示这一点。
- * </p>
- *
- * <h3>接入方式（附魔类侧）</h3>
- * <p>
- * 在附魔类里用静态常量持有句柄，构造期声明，使用处直接取值：
- * </p>
- * <pre>
- * private static final String ID = "quickstep";
- * static {
- *     EnchantmentValues.define(ID, "speed_divisor", 5.0D, 1.0D, 100.0D);
- *     EnchantmentValues.define(ID, "check_interval", 4, 1, 40);
- * }
- * // 使用：
- * double divisor = EnchantmentValues.getDouble(ID, "speed_divisor");
- * </pre>
- *
- * <h3>共享数值：为什么需要 {@link #defineShared}</h3>
- * <p>
- * 本配置文件是<b>各端各一份</b>的：多人游戏时客户端读的是玩家自己电脑上的
- * {@code config/carianstyle/enchantment_values.json}，不是服务器那份。
- * </p>
- * <p>
- * 绝大多数数值只在服务端参与判定，这没有问题。但有少数值<b>客户端也要读</b>——
- * 比如重力力场的半径（渲染器要据此画地面范围圈）、隐匿面纱的战斗计时
- * （HUD 要据此画倒计时进度条）。这类值如果只改服务端，
- * 客户端仍按自己的默认值绘制，就会出现<b>「圈画在这里、判定却在那里」</b>——
- * 恰恰是这些附魔原注释里明确想避免的情况。
- * </p>
- * <p>
- * {@link #defineShared} 声明的数值会在玩家登录时由服务端下发
- * （见 {@code ValueSyncHandler}），客户端收到后写进
- * {@link Handle#syncedOverride}，此后 {@link Handle#get()} 返回的就是<b>服务端的值</b>。
- * 因此渲染器和 HUD 直接用同一个句柄即可，不需要区分端。
- * </p>
- * <p>
- * 下发是<b>覆盖</b>而非替换本地配置：断开连接时清空覆盖，回到单人游戏时
- * 自动恢复读本地文件。本地 {@link #reload()} 也不会冲掉已下发的覆盖值。
- * </p>
- * <p>
- * <b>只有确实需要客户端读的值才用 {@code defineShared}</b>——每一项都要占登录时的带宽，
- * 而且引入了一处双端状态。默认用 {@link #define}。
- * </p>
- *
- * <h3>性能</h3>
- * <p>
- * {@link #getDouble} / {@link #getInt} 是一次 {@link ConcurrentHashMap} 查询 +
- * 一次字段读取，没有装箱、没有字符串拼接（键在 define 时就已合成并缓存）。
- * 可以直接放在 tick 路径里，但更推荐附魔类在自己的静态字段中缓存句柄——
- * 见 {@link Handle}。
- * </p>
- *
- * @author RoinFlam
- * @version 1.0
- */
+// 不用 ForgeConfigSpec：spec 在模组构造时就 build 了，附魔的数值声明在各附魔类的静态初始化里，追加不进去。
+// 模组更新改了默认值时，文件里仍等于记下的旧默认值的项跟着换新默认值，否则调平衡只对新装的服生效；服主改过的照旧保留。
+// 这里只改行为数值，语言文件 enchantment.carianstyle.xxx.desc 里的数是写死的，要另外同步。
+// 各端读各自的文件；客户端也要读的值（渲染的范围圈、HUD 倒计时）用 defineShared，登录时下发成覆盖值、断线清掉，只在确实要客户端读时用。
 public final class EnchantmentValues {
 
-    /** 配置文件名 */
     private static final String FILE_NAME = "enchantment_values.json";
 
-    /** JSON 中承载说明文字的键（生成时写入，加载时忽略） */
     private static final String COMMENT_KEY = "__README__";
 
-    /** 生成文件头部的说明，逐行写入 {@link #COMMENT_KEY} 数组 */
     private static final String[] README = {
             "CarianStyle 附魔数值配置 / Enchantment value overrides.",
             "修改后重启服务器或在百科界面点击「重载数值」生效。",
@@ -133,98 +44,37 @@ public final class EnchantmentValues {
             "value 与 default 相同的项视为没改过：模组更新调整默认值时会自动跟着换成新值。"
     };
 
-    /** 全部已声明的数值：复合键 → 句柄 */
     private static final Map<String, Handle> HANDLES = new ConcurrentHashMap<>();
 
-    /** 是否已完成一次文件加载 */
     private static volatile boolean loaded = false;
 
     private EnchantmentValues() {
     }
 
-    // ==================== 声明 API ====================
-
-    /**
-     * 声明一个浮点数值。
-     * <p>重复声明同一个键会被忽略（保留首次声明），并记录警告。</p>
-     *
-     * @param enchantmentId 附魔注册 id
-     * @param key           数值键（同一附魔内唯一，建议 snake_case）
-     * @param defaultValue  默认值
-     * @param min           允许最小值（含）
-     * @param max           允许最大值（含）
-     * @return 该数值的句柄，可存为静态字段供热路径直接读取
-     */
     @Nonnull
     public static Handle define(@Nonnull String enchantmentId, @Nonnull String key,
                                 double defaultValue, double min, double max) {
         return define(enchantmentId, key, defaultValue, min, max, false, false);
     }
 
-    /**
-     * 声明一个<b>需要下发给客户端</b>的浮点数值。
-     * <p>用法与 {@link #define} 完全相同，区别只在于该值会随玩家登录同步到客户端。
-     * 什么时候该用它，见类注释的「共享数值」一节。</p>
-     *
-     * @param enchantmentId 附魔注册 id
-     * @param key           数值键
-     * @param defaultValue  默认值
-     * @param min           允许最小值（含）
-     * @param max           允许最大值（含）
-     * @return 该数值的句柄
-     */
     @Nonnull
     public static Handle defineShared(@Nonnull String enchantmentId, @Nonnull String key,
                                       double defaultValue, double min, double max) {
         return define(enchantmentId, key, defaultValue, min, max, false, true);
     }
 
-    /**
-     * 声明一个<b>需要下发给客户端</b>的整数数值。
-     *
-     * @param enchantmentId 附魔注册 id
-     * @param key           数值键
-     * @param defaultValue  默认值
-     * @param min           允许最小值（含）
-     * @param max           允许最大值（含）
-     * @return 该数值的句柄
-     */
     @Nonnull
     public static Handle defineShared(@Nonnull String enchantmentId, @Nonnull String key,
                                       int defaultValue, int min, int max) {
         return define(enchantmentId, key, defaultValue, min, max, true, true);
     }
 
-    /**
-     * 声明一个整数数值。
-     *
-     * @param enchantmentId 附魔注册 id
-     * @param key           数值键
-     * @param defaultValue  默认值
-     * @param min           允许最小值（含）
-     * @param max           允许最大值（含）
-     * @return 该数值的句柄
-     */
     @Nonnull
     public static Handle define(@Nonnull String enchantmentId, @Nonnull String key,
                                 int defaultValue, int min, int max) {
         return define(enchantmentId, key, defaultValue, min, max, true, false);
     }
 
-    /**
-     * 声明数值的内部实现。
-     *
-     * @param enchantmentId 附魔注册 id
-     * @param key           数值键
-     * @param defaultValue  默认值
-     * @param min           下界
-     * @param max           上界
-     * @param integral      是否按整数处理（读取时四舍五入）
-     * @param shared        是否需要在玩家登录时下发给客户端
-     * @return 句柄
-     * @throws IllegalArgumentException 参数非法（min &gt; max，或默认值越界）时抛出，
-     *                                  这是开发期错误，不做静默容忍
-     */
     @Nonnull
     private static Handle define(@Nonnull String enchantmentId, @Nonnull String key,
                                  double defaultValue, double min, double max,
@@ -251,15 +101,6 @@ public final class EnchantmentValues {
         return handle;
     }
 
-    // ==================== 读取 API ====================
-
-    /**
-     * 按复合键读取浮点值。
-     *
-     * @param enchantmentId 附魔 id
-     * @param key           数值键
-     * @return 当前生效值；键未声明时返回 0 并记录警告
-     */
     public static double getDouble(@Nonnull String enchantmentId, @Nonnull String key) {
         Handle handle = HANDLES.get(enchantmentId + '.' + key);
         if (handle == null) {
@@ -269,13 +110,6 @@ public final class EnchantmentValues {
         return handle.get();
     }
 
-    /**
-     * 按复合键读取整数值。
-     *
-     * @param enchantmentId 附魔 id
-     * @param key           数值键
-     * @return 当前生效值（四舍五入）；键未声明时返回 0 并记录警告
-     */
     public static int getInt(@Nonnull String enchantmentId, @Nonnull String key) {
         Handle handle = HANDLES.get(enchantmentId + '.' + key);
         if (handle == null) {
@@ -285,12 +119,6 @@ public final class EnchantmentValues {
         return handle.getInt();
     }
 
-    /**
-     * 取某个附魔已声明的全部数值（供百科界面展示）。
-     *
-     * @param enchantmentId 附魔 id
-     * @return 按键名排序的句柄列表；没有声明任何数值时为空列表
-     */
     @Nonnull
     public static List<Handle> handlesOf(@Nonnull String enchantmentId) {
         List<Handle> result = new ArrayList<>();
@@ -303,18 +131,11 @@ public final class EnchantmentValues {
         return result;
     }
 
-    /**
-     * @return 是否已完成过一次文件加载
-     */
     public static boolean isLoaded() {
         return loaded;
     }
 
-    /**
-     * 取全部需要下发给客户端的句柄。
-     *
-     * @return 按复合键排序的句柄列表（排序只是为了让抓包和日志可读，协议本身不依赖顺序）
-     */
+    // 排序只为抓包和日志好读，协议不依赖顺序
     @Nonnull
     public static List<Handle> sharedHandles() {
         List<Handle> result = new ArrayList<>();
@@ -327,17 +148,8 @@ public final class EnchantmentValues {
         return result;
     }
 
-    /**
-     * 应用服务端下发的共享数值（仅客户端调用）。
-     * <p>
-     * 只认<b>本端已声明且标记为共享</b>的键：服务端发来一个本端不认识的键
-     * （版本不一致）会被静默忽略，不会污染状态；值也会收拢到本端声明的范围内，
-     * 因为范围是本端代码定义的语义边界，不该由对端决定。
-     * </p>
-     *
-     * @param values 复合键 -&gt; 值
-     * @return 实际应用的条目数
-     */
+    // 只认本端已声明且标了共享的键，版本不一致发来的未知键直接忽略。
+    // 值收拢到本端声明的范围：范围是本端代码定的，不该由对端决定。
     public static int applySynced(@Nonnull Map<String, Double> values) {
         int applied = 0;
         for (Map.Entry<String, Double> entry : values.entrySet()) {
@@ -354,26 +166,13 @@ public final class EnchantmentValues {
         return applied;
     }
 
-    /**
-     * 清空全部服务端下发的覆盖值，回落到本地配置（客户端断开连接时调用）。
-     */
     public static void clearSynced() {
         for (Handle handle : HANDLES.values()) {
             handle.clearSynced();
         }
     }
 
-    // ==================== 加载与写回 ====================
-
-    /**
-     * 重新加载配置文件并写回合并结果。
-     * <p>
-     * 入口在通用设置阶段调一次，排在附魔注册之后：注册时会加载每个附魔类、跑它们的静态初始化，
-     * 数值声明必须先于第一次加载做完，否则写回的文件会缺键。也可由百科界面的「重载数值」按钮调用。
-     * </p>
-     *
-     * @return 是否成功
-     */
+    // 第一次加载要排在附魔注册之后：注册时才跑各附魔类的静态初始化，声明没做完就加载，写回的文件会缺键
     public static boolean reload() {
         Path path = resolvePath();
         JsonObject existing = read(path);
@@ -426,11 +225,6 @@ public final class EnchantmentValues {
         return ok;
     }
 
-    /**
-     * 解析配置文件路径，必要时创建目录。
-     *
-     * @return 配置文件路径
-     */
     @Nonnull
     private static Path resolvePath() {
         Path dir = Services.platform().configDir().resolve(Reference.MOD_ID);
@@ -442,12 +236,6 @@ public final class EnchantmentValues {
         return dir.resolve(FILE_NAME);
     }
 
-    /**
-     * 读取现有配置文件。
-     *
-     * @param path 文件路径
-     * @return 解析出的 JSON 对象；文件不存在或解析失败时返回空对象
-     */
     @Nonnull
     private static JsonObject read(@Nonnull Path path) {
         if (!Files.isRegularFile(path)) {
@@ -465,13 +253,6 @@ public final class EnchantmentValues {
         return new JsonObject();
     }
 
-    /**
-     * 从已读取的 JSON 中定位某个句柄对应的值节点。
-     *
-     * @param root   根对象
-     * @param handle 句柄
-     * @return 值节点；不存在时返回 null
-     */
     @Nullable
     private static JsonElement findValue(@Nonnull JsonObject root, @Nonnull Handle handle) {
         JsonElement group = root.get(handle.enchantmentId);
@@ -489,13 +270,6 @@ public final class EnchantmentValues {
         return entry;
     }
 
-    /**
-     * 从已读取的 JSON 中取出某个句柄上次写文件时记下的默认值。
-     *
-     * @param root   根对象
-     * @param handle 句柄
-     * @return 记下的默认值；简写形态、没有 default 字段或不是数字时返回 null
-     */
     @Nullable
     private static Double findRecordedDefault(@Nonnull JsonObject root, @Nonnull Handle handle) {
         JsonElement group = root.get(handle.enchantmentId);
@@ -513,19 +287,11 @@ public final class EnchantmentValues {
         return recorded.getAsDouble();
     }
 
-    /**
-     * 两个数值是否视为相同（整数项写文件时是 int、默认值是 double，浮点项经过一次 JSON 往返）。
-     */
+    // 整数项写文件时是 int、默认值是 double，浮点项又经过一次 JSON 往返，不能直接用 ==
     private static boolean sameValue(double a, double b) {
         return Math.abs(a - b) <= 1.0E-9D * Math.max(1.0D, Math.max(Math.abs(a), Math.abs(b)));
     }
 
-    /**
-     * 把当前全部句柄写回文件（保留服主已改的值）。
-     *
-     * @param path 文件路径
-     * @return 是否写入成功
-     */
     private static boolean write(@Nonnull Path path) {
         JsonObject root = new JsonObject();
 
@@ -568,51 +334,28 @@ public final class EnchantmentValues {
         }
     }
 
-    /**
-     * 单个可调数值的句柄。
-     * <p>
-     * 附魔类应把它存为 {@code private static final} 字段，
-     * 使用时直接调 {@link #get()} / {@link #getInt()}，
-     * 这样连一次 HashMap 查询都省掉，适合放在 tick 路径里。
-     * </p>
-     */
+    // 附魔类把句柄存成 static final 字段直接调 get()，连一次 HashMap 查询都省了，tick 路径里也能用
     public static final class Handle {
 
-        /** 所属附魔 id */
         private final String enchantmentId;
 
-        /** 数值键 */
         private final String key;
 
-        /** 复合键（enchantmentId.key），预先合成避免运行期拼接 */
         private final String compoundKey;
 
-        /** 默认值 */
         private final double defaultValue;
 
-        /** 下界 */
         private final double min;
 
-        /** 上界 */
         private final double max;
 
-        /** 是否按整数语义使用 */
         private final boolean integral;
 
-        /** 是否需要下发给客户端（见类注释的「共享数值」一节） */
         private final boolean shared;
 
-        /** 当前生效值，由 {@link #reload()} 写入；volatile 保证重载后其它线程立即可见 */
         private volatile double current;
 
-        /**
-         * 服务端下发的覆盖值；{@code null} 表示没有覆盖（单人游戏或未同步）。
-         * <p>
-         * 用 {@code Double} 而非 {@code double} + 一个布尔标志，是为了让「有没有覆盖」
-         * 和「覆盖值是多少」在一次 volatile 读里一起拿到——两个字段会有读到
-         * 「标志已置位但值还没写入」的窗口。
-         * </p>
-         */
+        // null 表示没有覆盖。用 Double 不用 double 加一个布尔标志：分成两个字段会读到标志已置位、值还没写进去的中间状态
         private volatile Double syncedOverride;
 
         Handle(String enchantmentId, String key, String compoundKey,
@@ -628,109 +371,63 @@ public final class EnchantmentValues {
             this.current = defaultValue;
         }
 
-        /**
-         * @return 当前生效的浮点值。已收到服务端下发时返回下发值，否则返回本地配置值
-         */
         public double get() {
             Double override = syncedOverride;
             return override != null ? override : current;
         }
 
-        /**
-         * @return 是否需要下发给客户端
-         */
         public boolean isShared() {
             return shared;
         }
 
-        /**
-         * 写入服务端下发的覆盖值（仅客户端调用）。
-         *
-         * @param value 服务端的值；已在包解码时收拢到本句柄声明的范围内
-         */
         void applySynced(double value) {
             this.syncedOverride = value;
         }
 
-        /**
-         * 清除服务端下发的覆盖值，回落到本地配置（断开连接时调用）。
-         */
         void clearSynced() {
             this.syncedOverride = null;
         }
 
-        /**
-         * @return 是否正在使用服务端下发的值
-         */
         public boolean isSynced() {
             return syncedOverride != null;
         }
 
-        /**
-         * @return 当前生效值的整数形式（四舍五入）
-         */
         public int getInt() {
             return (int) Math.round(current);
         }
 
-        /**
-         * @return 数值键
-         */
         @Nonnull
         public String getKey() {
             return key;
         }
 
-        /**
-         * @return 所属附魔 id
-         */
         @Nonnull
         public String getEnchantmentId() {
             return enchantmentId;
         }
 
-        /**
-         * @return 复合键，形如 {@code quickstep.speed_divisor}
-         */
         @Nonnull
         public String getCompoundKey() {
             return compoundKey;
         }
 
-        /**
-         * @return 默认值
-         */
         public double getDefaultValue() {
             return defaultValue;
         }
 
-        /**
-         * @return 下界
-         */
         public double getMin() {
             return min;
         }
 
-        /**
-         * @return 上界
-         */
         public double getMax() {
             return max;
         }
 
-        /**
-         * @return 是否按整数语义使用
-         */
         public boolean isIntegral() {
             return integral;
         }
 
-        /**
-         * @return 本地配置值是否已被服主改动（百科界面据此显示提醒角标）
-         * <p>刻意只看 {@link #current}、不看 {@link #syncedOverride}：
-         * 这个方法回答的是「这台机器上的配置文件被改过吗」，
-         * 与「当前正在用谁的值」是两个问题，后者用 {@link #isSynced()}。</p>
-         */
+        // 只看 current 不看 syncedOverride：问的是这台机器上的配置文件改没改过，正在用谁的值看 isSynced()
         public boolean isOverridden() {
             return current != defaultValue;
         }

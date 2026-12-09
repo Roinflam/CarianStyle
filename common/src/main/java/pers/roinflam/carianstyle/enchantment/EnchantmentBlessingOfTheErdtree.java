@@ -25,13 +25,6 @@ import pers.roinflam.carianstyle.init.CarianStylePotion;
 import pers.roinflam.carianstyle.tuning.EnchantmentValues;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 
-/**
- * 黄金树祝福附魔
- * <p>v2.1：LivingAttack双向监听器入口接入怪物附魔触发开关</p>
- *
- * @author RoinFlam
- * @version 2.1
- */
 @AutoRegisterEnchantment(
         id = "blessing_of_the_erdtree",
         category = pers.roinflam.carianstyle.annotation.EnchantmentCategory.GENERAL,
@@ -43,34 +36,18 @@ import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 @EventBusSubscriber
 public class EnchantmentBlessingOfTheErdtree extends EnchantmentBase {
 
-    // ==================== 可调数值（config/carianstyle/enchantment_values.json）====================
-    // 句柄存为 static final，读取时是一次字段访问，可安全用在伤害/tick 路径上。
-    // 修改数值后请自行同步修改语言文件中的 enchantment.carianstyle.blessing_of_the_erdtree.desc，
-    //   否则玩家看到的描述会与实际效果不符。
+    // 改了这里的默认值要一起改语言文件里的 enchantment.carianstyle.blessing_of_the_erdtree.desc，描述里的数是写死的
 
-    /** 本附魔在数值配置文件中的分组键 */
     private static final String VALUE_ID = "blessing_of_the_erdtree";
 
-    /**
-     * 参与计算的等级上限
-     * <p>默认 10，允许范围 1 ~ 100。</p>
-     */
     private static final EnchantmentValues.Handle LEVEL_CAP =
             EnchantmentValues.define(VALUE_ID, "level_cap",
                     10, 1, 100);
 
-    /**
-     * 攻击方效果等级的上限
-     * <p>默认 5，允许范围 1 ~ 100。</p>
-     */
     private static final EnchantmentValues.Handle ATTACKER_AMPLIFIER_CAP =
             EnchantmentValues.define(VALUE_ID, "attacker_amplifier_cap",
                     5, 1, 100);
 
-    /**
-     * 每级的效果持续秒数
-     * <p>默认 2.5，允许范围 0.1 ~ 120.0。</p>
-     */
     private static final EnchantmentValues.Handle DURATION_SECONDS_PER_LEVEL =
             EnchantmentValues.define(VALUE_ID, "duration_seconds_per_level",
                     2.5D, 0.1D, 120.0D);
@@ -109,8 +86,6 @@ public class EnchantmentBlessingOfTheErdtree extends EnchantmentBase {
         LivingEntity victim = evt.getEntity();
         LivingEntity attacker = (LivingEntity) damageSource.getEntity();
 
-        // 受击者视角
-        // v2.1：怪物附魔触发开关（受击者视角）
         if (!EnchantmentEventHandler.shouldBlockMobTrigger(victim, false)) {
             int victimLevel = getTotalLevel(victim);
             if (victimLevel > 0) {
@@ -120,8 +95,6 @@ public class EnchantmentBlessingOfTheErdtree extends EnchantmentBase {
             }
         }
 
-        // 攻击者视角
-        // v2.1：怪物附魔触发开关（攻击者视角）
         if (EnchantmentEventHandler.shouldBlockMobTrigger(attacker, false)) return;
 
         int attackerLevel = getTotalLevel(attacker);

@@ -5,7 +5,6 @@ import net.minecraft.client.Camera;
 import pers.roinflam.carianstyle.event.client.RenderLevelStageEvent.Stage;
 import pers.roinflam.carianstyle.event.client.RenderLevelStageEvent;
 
-/** {@link RenderLevelStageEvent} 的字段型实现：Fabric 侧的发出点和测试台直接 new。 */
 public final class RenderLevelStageEventImpl extends RenderLevelStageEvent {
 
     private final Stage stage;

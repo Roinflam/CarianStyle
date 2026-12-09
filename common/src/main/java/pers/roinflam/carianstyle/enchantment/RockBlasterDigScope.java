@@ -11,20 +11,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * 碎岩者只从玩家亲手挖掉的那一格连带挖，外加每人每 tick 的连带格数上限。
- * <p>
- * 玩家自己挖方块在 {@code ServerPlayerGameMode} 里只有两处：收到挖掘包后的 {@code destroyAndAck}，
- * 和挖得比服务端算的快时 {@code tick()} 里补的那次 {@code destroyBlock}。{@code mixin.ServerPlayerGameModeMixin}
- * 在这两处前后进出作用域。别的模组的范围挖掘、连锁挖掘、机器代挖破坏的格子都不在作用域里；不拦的话，
- * 范围工具挖出的每一格又各连带一片，挖掘量成倍叠加。
- * </p>
- * <p>
- * 破坏事件里只登记要连带挖什么，等 {@code destroyBlock} 返回、中心那一格不在了才动手。
- * 有的模组为了问权限会发并不真正破坏方块的破坏事件，坐标可能正好是玩家在挖的这一格；
- * 中心那一格的事件被领地取消时也一样，这两种情况都不会连带挖。
- * </p>
- */
+// 只从玩家亲手挖的那一格连带挖，ServerPlayerGameModeMixin 在 destroyAndAck 和 tick() 补挖两处进出作用域。
+// 别的模组的范围挖掘、连锁挖掘、机器代挖不拦的话，每一格又各连带一片，挖掘量成倍叠加。
+// 破坏事件里只登记，等 destroyBlock 返回、中心那格确实没了才挖：有的模组为了问权限会发不真破坏方块的破坏事件，
+// 中心那格的事件也可能被领地取消。
 public final class RockBlasterDigScope {
 
     /** 最大范围配得小时，一次挖满也到不了这个数，同一 tick 里挖掘包和补挖各来一次，第二次也还能连带 */
@@ -72,7 +62,6 @@ public final class RockBlasterDigScope {
         return s.pending;
     }
 
-    /** 这次破坏是不是作用域里那个玩家正在亲手挖的那一格 */
     public static boolean isHandDig(Player player, BlockPos pos) {
         Scope s = CURRENT.get();
         return s != null && s.player == player && s.pos.equals(pos);

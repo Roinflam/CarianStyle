@@ -13,16 +13,6 @@ import javax.annotation.Nonnull;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 import pers.roinflam.carianstyle.event.LivingTickEvent;
 
-/**
- * 重力药水效果
- * <p>
- * 效果：
- * - 攻击速度降低1%×等级
- * - 移动速度降低1%×等级
- * - 飞行速度降低1%×等级
- * - 无法跳跃
- * </p>
- */
 @EventBusSubscriber
 public class MobEffectGravitas extends IconBase {
 
@@ -49,9 +39,6 @@ public class MobEffectGravitas extends IconBase {
         );
     }
 
-    /**
-     * 重力状态下无法跳跃
-     */
     @SubscribeEvent
     public static void onLivingUpdate(@Nonnull LivingTickEvent evt) {
         LivingEntity entityLiving = evt.getEntity();

@@ -14,42 +14,16 @@ import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 判断一个生物算不算 BOSS（给「对 BOSS 效果减半」这类数值用）。
- * <p>
- * 依次看：
- * </p>
- * <ol>
- *     <li>实体标签 {@code carianstyle:not_bosses}：服主用数据包排除误判，命中就不算；</li>
- *     <li>实体标签 {@code carianstyle:bosses}：本模组自带的这份引用 {@code forge:bosses}（Forge 自带末影龙、凋灵，
- *     大多数 BOSS 模组也往里加）和 {@code c:bosses}（Fabric 的惯例标签），两个都可以不存在，
- *     服主可用数据包追加。代码只看这一个标签，两个加载器上写法一样；</li>
- *     <li>身上有没有<b>正在显示</b>的服务端 BOSS 血条（{@link ServerBossEvent} 类型的实例字段，含父类）。
- *     兜住没打标签、或标签放错路径的模组——例如有的模组把标签放在 1.21 才认的 {@code tags/entity_type/}，
- *     在 1.20.1 上不生效，但它的 BOSS 都挂着血条。</li>
- * </ol>
- * <p>
- * 血条要看<b>可见</b>，不能只看字段在不在：有的 NPC 模组每个 NPC 都带一条 BOSS 血条，默认隐藏，
- * 只有服主在 NPC 设置里打开显示（或设成战斗时显示且正在战斗）才可见，这时它确实是被当 BOSS 用的。
- * </p>
- * <p>
- * 只在服务端用。反射拿不到的字段直接跳过，不影响前两条判断。
- * </p>
- *
- * @author RoinFlam
- * @version 1.0
- */
+// 标签之外再看身上有没有正在显示的服务端 BOSS 血条，兜住没打标签、或标签放在 1.21 才认的 tags/entity_type/ 下的模组。
+// 血条要看可见，不能只看字段在不在：有的 NPC 模组每个 NPC 都带一条默认隐藏的 BOSS 血条，打开显示了才是真当 BOSS 用。
 public final class BossUtil {
 
-    /** 额外算作 BOSS 的实体（数据包追加） */
     public static final TagKey<EntityType<?>> BOSSES =
             TagKey.create(Registries.ENTITY_TYPE, new ResourceLocation(Reference.MOD_ID, "bosses"));
 
-    /** 不算 BOSS 的实体（数据包排除误判，优先级最高） */
     public static final TagKey<EntityType<?>> NOT_BOSSES =
             TagKey.create(Registries.ENTITY_TYPE, new ResourceLocation(Reference.MOD_ID, "not_bosses"));
 
-    /** 每个实体类里（含父类）类型为 ServerBossEvent 的实例字段 */
     private static final ClassValue<List<Field>> BOSS_EVENT_FIELDS = new ClassValue<>() {
         @Override
         protected List<Field> computeValue(@Nonnull Class<?> type) {
@@ -84,12 +58,6 @@ public final class BossUtil {
     private BossUtil() {
     }
 
-    /**
-     * 是否算 BOSS
-     *
-     * @param entity 生物
-     * @return 算 BOSS 返回 true
-     */
     public static boolean isBoss(@Nonnull LivingEntity entity) {
         EntityType<?> type = entity.getType();
         if (type.is(NOT_BOSSES)) {
@@ -101,12 +69,6 @@ public final class BossUtil {
         return hasVisibleBossBar(entity);
     }
 
-    /**
-     * 身上有没有正在显示的服务端 BOSS 血条
-     *
-     * @param entity 生物
-     * @return 有返回 true
-     */
     public static boolean hasVisibleBossBar(@Nonnull LivingEntity entity) {
         for (Field field : BOSS_EVENT_FIELDS.get(entity.getClass())) {
             try {
@@ -114,7 +76,7 @@ public final class BossUtil {
                     return true;
                 }
             } catch (IllegalAccessException | LinkageError | RuntimeException ignored) {
-                // 同上
+                // 读不到就跳过这个字段
             }
         }
         return false;

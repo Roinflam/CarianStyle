@@ -9,18 +9,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 
-/**
- * 照订阅清单把订阅类交给事件总线登记。
- * <p>
- * 两端的订阅类由平台的通用入口登记，仅客户端的由客户端入口登记：先按端过滤、再加载类，
- * 专用服上仅客户端的订阅类连加载都不会发生（加载就会因为找不到客户端类出错）。
- * 登记顺序就是清单顺序（按类名排序），两个平台上同一档监听的先后因此一致。
- * </p>
- * <p>
- * 总线由调用方传进来（{@code CarianBus::register}），这个类本身不依赖总线，单测可以直接收集结果。
- * 每一端只许登记一次，第二次调用说明入口写重了，直接抛异常。
- * </p>
- */
+// 专用服上仅客户端的订阅类连加载都不能发生（会找不到客户端类），所以先按端过滤再加载。
+// 登记顺序就是清单顺序（按类名排序），两个平台上同一档监听的先后才一致。
+// 每一端只许登记一次，第二次调用说明入口写重了。
 public final class CarianSubscribers {
 
     private static final Set<SubscriberSide> DONE = EnumSet.noneOf(SubscriberSide.class);
@@ -28,13 +19,6 @@ public final class CarianSubscribers {
     private CarianSubscribers() {
     }
 
-    /**
-     * 登记一端的订阅类。
-     *
-     * @param side      哪一端
-     * @param registrar 收订阅类的方法，一般是总线的 {@code register(Class)}
-     * @return 按登记顺序交出去的类
-     */
     public static synchronized List<Class<?>> register(SubscriberSide side, Consumer<Class<?>> registrar) {
         if (side == SubscriberSide.CLIENT && !Services.platform().isClient()) {
             throw new IllegalStateException("专用服上不登记仅客户端的订阅类");
@@ -69,7 +53,6 @@ public final class CarianSubscribers {
         return Collections.unmodifiableList(registered);
     }
 
-    /** 测试用 */
     static synchronized void resetForTest() {
         DONE.clear();
     }

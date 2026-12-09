@@ -10,17 +10,12 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * 条目页的卷首：月亮、名字和 id 牌、标签行、等级牌行，下沿一道银线压一层薄雾。
- * 卷首不铺底，透出后面的湖景；它跟着正文一起滚。本模组附魔和其他附魔两页共用。
- */
 public final class DetailHead {
 
     public static final int NO_LEVEL = Integer.MIN_VALUE;
 
     private static final int ROW = 13;
     private static final int GAP_X = 3;
-    /** 标签或等级牌一行放不下时折到下一行，行距同列距 */
     private static final int WRAP_GAP = 3;
     private static final int NAME_ID_GAP = 6;
     private static final int LEVEL_MIN_W = 15;
@@ -109,10 +104,7 @@ public final class DetailHead {
         return height;
     }
 
-    /**
-     * 换条目。key 和上一条不同才播换条目的动画（月亮重升、月相逐帧过渡、指针从公式重走）；
-     * 同一条重设（重载数值、窗口改尺寸）只换内容。
-     */
+    // key 和上一条相同（重载数值、窗口改尺寸）只换内容，不重播换条目的动画
     public void setEntry(@Nonnull String key, @Nonnull Component name, @Nonnull String id,
                          @Nonnull List<Tag> tags, int phase, int catColor) {
         long t = UiTheme.now();
@@ -153,10 +145,6 @@ public final class DetailHead {
         levelsVisible = visible && count > 0;
     }
 
-    /**
-     * 当前等级（公式档传 {@link DescriptionText#FORMULA}）。animate 为 true 时是玩家点了等级牌：
-     * 牌子闪一下、月晕脉冲、指针走到新级后迸几颗星点。
-     */
     public void setLevel(int level, boolean animate) {
         long t = UiTheme.now();
         if (animate) {
@@ -170,10 +158,6 @@ public final class DetailHead {
         current = level;
     }
 
-    /**
-     * 开场月出：大月在 handoff 时落进月盒，这之前月盒里不画月亮；大月升起时已经盈到本条目的月相，落位后不再变，
-     * 环随后淡入，指针从公式走到当前级。
-     */
     public void playIntro(long handoff) {
         hiddenUntil = handoff;
         rise(handoff, 0, 1, 1, 60);
@@ -237,10 +221,8 @@ public final class DetailHead {
         return ptrFrom + Integer.signum(to - ptrFrom) * done;
     }
 
-    /**
-     * 一级 4 步，环上 12 格。别的模组有最高十几级甚至上百级的附魔，照 4 步一级指针要绕好几圈、
-     * 走几十秒，所以最高级超过 11 时按比例落在前 11 格上。
-     */
+    // 一级 4 步、环上 12 格。有的附魔最高十几级甚至上百级，照 4 步一级指针要绕好几圈、走几十秒，
+    // 所以最高级超过 11 时按比例落在前 11 格上。
     private int stepOf(int level) {
         int last = levels.length == 0 ? 0 : levels[levels.length - 1];
         if (last <= 11) {
@@ -258,10 +240,7 @@ public final class DetailHead {
         return t < breatheStart ? 1f : UiTheme.breathe(t - breatheStart, 4800, 8, 0.4f);
     }
 
-    /**
-     * 画卷首，返回卷首高度。坐标是已经减过滚动量的；外面该有的视口 scissor 由调用方开，
-     * 这里再套一层卷首自己的（月亮升起时裁在下沿）。
-     */
+    // 坐标已经减过滚动量；视口的 scissor 由调用方开，这里只再套卷首自己的一层
     public int render(@Nonnull GuiGraphics g, @Nonnull Font font, int x, int y, int width,
                       int mouseX, int mouseY, boolean hover) {
         levelHits.clear();
@@ -365,7 +344,6 @@ public final class DetailHead {
         return height;
     }
 
-    /** 名字靠左、id 牌靠右；挤不下时先截名字，名字剩不到三个字宽就把 id 牌让掉 */
     private void renderNameRow(@Nonnull GuiGraphics g, @Nonnull Font font, int x, int y, int w) {
         String raw = name.getString();
         int nameW = font.width(raw);
@@ -508,7 +486,7 @@ public final class DetailHead {
         return cy - y0 + ROW;
     }
 
-    /** 点中等级牌返回那一级，否则 {@link #NO_LEVEL}；用的是上一帧画的位置 */
+    // 用的是上一帧画的位置
     public int mouseClicked(double mouseX, double mouseY) {
         for (int[] hit : levelHits) {
             if (UiTheme.hit(mouseX, mouseY, hit[0], hit[1], hit[2], hit[3])) {

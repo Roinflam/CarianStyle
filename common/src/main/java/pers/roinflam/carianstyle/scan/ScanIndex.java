@@ -23,50 +23,19 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-/**
- * 构建时生成的类清单：哪些类是附魔、哪些类是事件订阅类。
- * <p>
- * <b>为什么要清单：</b>NeoForge / Forge 能在运行期拿到加载器扫好的注解表，Fabric 没有这种东西。
- * 两边都改成构建时用 ASM 扫一遍编译输出，把结果写成资源文件打进 jar，运行期只读文件、按类名加载，
- * 两个平台发现的类和先后就完全一样了。
- * </p>
- * <p>
- * <b>格式</b>（{@code META-INF/carianstyle/} 下两个 UTF-8 文件，换行一律 {@code \n}）：
- * </p>
- * <ul>
- *   <li>第一行固定是 {@link #HEADER}；格式变了就改版本号，旧代码读新格式会直接报错，不会读错。</li>
- *   <li>{@code enchantments.list}：之后每行一个附魔类的二进制名（内部类带 {@code $}）。</li>
- *   <li>{@code subscribers.list}：之后每行 {@code BOTH} 或 {@code CLIENT}，一个制表符，再是订阅类的二进制名。</li>
- *   <li>按类名的 {@link String#compareTo} 排序、不重复。登记顺序就是清单顺序，所以排序是格式的一部分，读的时候也核。</li>
- * </ul>
- * <p>
- * <b>不会用到过期清单</b>，三道：
- * </p>
- * <ol>
- *   <li>清单由 Gradle 任务从编译输出生成，平台模块处理资源时依赖它；开发运行和测试台都经 Gradle，
- *       类一改清单就跟着重新生成（删掉的类不会残留：生成前先清空输出目录）。</li>
- *   <li>开发运行的准备任务也依赖资源处理，交给 Gradle 起的运行同样拿到新清单。IDE 自己编译、不交给 Gradle 时，
- *       IDE 的输出里根本没有清单，读的时候直接报「找不到类清单」，不会读到旧的。</li>
- *   <li>开发环境里第一次读清单时，用同一套扫描代码把模组根目录再扫一遍、和清单逐行比，不一致直接抛异常
- *       （绕过 Gradle 直接编译、清单没跟上时在这里拦住）。正式包不扫。</li>
- * </ol>
- * <p>
- * 读到的清单缺失、为空、首行不对、行格式不对、没排序都抛异常：少登记一个附魔，存档里带它的物品就会丢附魔，
- * 宁可开不起来。
- * </p>
- */
+// NeoForge / Forge 运行期有加载器扫好的注解表，Fabric 没有，所以两边都在构建时用 ASM 扫编译输出写成清单，两个平台发现的类和先后才一样。
+// 格式变了要改 HEADER 的版本号，旧代码读新格式直接报错；按类名排序是格式的一部分，登记顺序就是清单顺序，读的时候也核。
+// 防过期清单：Gradle 生成前先清空输出目录；IDE 自己编译时输出里没有清单，直接报找不到；开发环境第一次读时再重扫比对一遍。
+// 清单缺失、为空、格式不对都抛异常：少登记一个附魔，存档里带它的物品就会丢附魔，宁可开不起来。
 public final class ScanIndex {
 
-    /** 两个清单的首行 */
     public static final String HEADER = "# carianstyle scan index v1";
-    /** 清单所在目录（资源路径，不带开头的斜杠） */
     public static final String DIR = "META-INF/carianstyle/";
     public static final String ENCHANTMENTS = "enchantments.list";
     public static final String SUBSCRIBERS = "subscribers.list";
 
     private static final Pattern BINARY_NAME = Pattern.compile("[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)*");
 
-    /** 订阅清单的一行 */
     public record Subscriber(SubscriberSide side, String className) {
         public Subscriber {
             Objects.requireNonNull(side, "side");
@@ -81,7 +50,6 @@ public final class ScanIndex {
     private ScanIndex() {
     }
 
-    /** 附魔类名，按清单顺序。第一次调用时读清单（开发环境顺带做第三道保新）。 */
     public static synchronized List<String> enchantmentClasses() {
         if (enchantments == null) {
             List<String> parsed = parseEnchantments(ENCHANTMENTS, readResource(ENCHANTMENTS));
@@ -92,7 +60,6 @@ public final class ScanIndex {
         return enchantments;
     }
 
-    /** 全部订阅类（两端的都在），按清单顺序。 */
     public static synchronized List<Subscriber> subscribers() {
         if (subscribers == null) {
             List<Subscriber> parsed = parseSubscribers(SUBSCRIBERS, readResource(SUBSCRIBERS));
@@ -101,8 +68,6 @@ public final class ScanIndex {
         }
         return subscribers;
     }
-
-    // ==================== 读 ====================
 
     private static List<String> readResource(String name) {
         // 用类相对的绝对路径。NeoForge 上模组在命名模块里，会先在本模组里找；Fabric 上是整个类路径里第一个，
@@ -133,7 +98,6 @@ public final class ScanIndex {
         return lines;
     }
 
-    /** 解析附魔清单；{@code source} 只用在报错信息里。 */
     static List<String> parseEnchantments(String source, List<String> lines) {
         List<String> body = body(source, lines);
         List<String> names = new ArrayList<>(body.size());
@@ -144,7 +108,6 @@ public final class ScanIndex {
         return Collections.unmodifiableList(names);
     }
 
-    /** 解析订阅清单。 */
     static List<Subscriber> parseSubscribers(String source, List<String> lines) {
         List<String> body = body(source, lines);
         List<Subscriber> result = new ArrayList<>(body.size());
@@ -170,7 +133,6 @@ public final class ScanIndex {
         return Collections.unmodifiableList(result);
     }
 
-    /** 核首行、去掉首行，返回内容行；空清单也算错。 */
     private static List<String> body(String source, List<String> lines) {
         if (lines.isEmpty()) {
             throw new IllegalStateException("类清单 " + source + " 是空文件");
@@ -217,16 +179,12 @@ public final class ScanIndex {
         return new IllegalStateException("类清单 " + source + " 第 " + lineNo + " 行" + why + "：「" + line + "」");
     }
 
-    // ==================== 写（构建时用） ====================
-
-    /** 附魔清单的文件内容（会排序、去重）。 */
     static String renderEnchantments(List<String> classNames) {
         StringBuilder sb = new StringBuilder(HEADER).append('\n');
         classNames.stream().distinct().sorted().forEach(n -> sb.append(n).append('\n'));
         return sb.toString();
     }
 
-    /** 订阅清单的文件内容（按类名排序）。 */
     static String renderSubscribers(List<Subscriber> entries) {
         StringBuilder sb = new StringBuilder(HEADER).append('\n');
         entries.stream()
@@ -234,8 +192,6 @@ public final class ScanIndex {
                 .forEach(s -> sb.append(s.side().name()).append('\t').append(s.className()).append('\n'));
         return sb.toString();
     }
-
-    // ==================== 第三道保新：开发环境重扫 ====================
 
     private static void checkFreshInDevelopment() {
         if (devChecked || !Services.platform().isDevelopment()) {
@@ -249,10 +205,8 @@ public final class ScanIndex {
         devChecked = true;
     }
 
-    /**
-     * 本类所在的根，加上清单里每个类所在的根。附魔类、订阅类现在和本类都在 common 的编译输出里，通常只有一个根；
-     * 收别的根是兜底：开发环境的类路径把类拆到别处时，只扫本类的根会把整份清单判成多出来的。找不到类文件的跳过，重扫时自然报出来。
-     */
+    // 收清单里各个类所在的根是兜底：开发环境的类路径把类拆到别处时，只扫本类的根会把整份清单判成多出来的。
+    // 找不到类文件的跳过，重扫时自然会报出来。
     private static List<Path> developmentRoots(List<String> enchantmentLines, List<String> subscriberLines) {
         Set<Path> roots = new LinkedHashSet<>();
         roots.add(locateRoot(ScanIndex.class));
@@ -278,15 +232,11 @@ public final class ScanIndex {
         return new ArrayList<>(roots);
     }
 
-    /**
-     * 把 {@code root} 下的类重扫一遍，和给定的清单内容比，不一致就抛异常并列出差在哪。
-     */
     static void verifyFresh(Path root, List<String> enchantments, List<Subscriber> subscribers) {
         verifyFreshLines(root, renderEnchantments(enchantments).lines().toList(),
                 renderSubscribers(subscribers).lines().toList());
     }
 
-    /** 同上，给的是清单文件的原始行（含首行）。 */
     static void verifyFreshLines(Path root, List<String> enchantmentLines, List<String> subscriberLines) {
         verifyFreshLines(List.of(root), enchantmentLines, subscriberLines);
     }
@@ -329,9 +279,7 @@ public final class ScanIndex {
         }
     }
 
-    /**
-     * 由一个模组类所在的位置倒推模组根目录（开发环境里是编译输出目录；NeoForge 上是把类和资源目录合起来的那个虚拟根）。
-     */
+    // 开发环境里是编译输出目录；NeoForge 上是类和资源目录合起来的那个虚拟根
     static Path locateRoot(Class<?> anchor) {
         String entry = anchor.getName().replace('.', '/') + ".class";
         URL url = anchor.getResource("/" + entry);
@@ -365,7 +313,6 @@ public final class ScanIndex {
         return root;
     }
 
-    /** 测试用：清掉缓存，下次重新读。 */
     static synchronized void resetForTest() {
         enchantments = null;
         subscribers = null;

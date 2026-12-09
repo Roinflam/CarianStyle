@@ -12,54 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/**
- * 卡利亚风格模组配置类
- * Carian Style Mod Configuration Class
- *
- * 统一管理所有配置项
- * Unified management of all configuration items
- * 配置文件位置:config/carianstyle-common.toml
- * Config file location: config/carianstyle-common.toml
- *
- * <p>
- * v2.2修复：bake() 末尾调用 EnchantmentBase.invalidateAllDisabledCaches()，
- * 确保配置热重载后 uninstallEnchantment 黑名单立即生效。
- * </p>
- *
- * <p>
- * v2.3新增：怪物附魔触发开关
- * <ul>
- *   <li>{@link #allowMobTriggerEnchantments}：是否允许非玩家生物（怪物等）触发卡利亚式附魔，默认开启。
- *       关闭后可大幅降低存在大量附魔生物时的服务器开销。</li>
- *   <li>{@link #allowMobTriggerDeathEnchantments}：是否允许非玩家生物触发死亡/濒死类附魔
- *       （包括 DEAD 分类的全部附魔，以及 RECOLLECT 中的 满月/死诞者/时间逆转），默认关闭。
- *       建议保持禁用，避免精英怪/Boss获得不公平的复活和范围反伤能力。</li>
- * </ul>
- * </p>
- *
- * <p>
- * v2.4新增：附魔获取途径平衡开关
- * <ul>
- *   <li>{@link #useVanillaRarityWeight}：是否把模组稀有度映射回原版权重体系，默认开启（即修复生效）。</li>
- *   <li>{@link #allowVillagerBookTrade}：是否允许模组附魔进入村民附魔书交易池，默认关闭（即修复生效）。</li>
- * </ul>
- * 两项的背景与影响详见 {@code EnchantmentBase} 的类注释。
- * </p>
- *
- * <p>
- * v2.5新增（模组 2.2.0）：隐身碰撞箱屏蔽开关
- * <ul>
- *   <li>{@link #hideStealthHitbox}：处于卡利亚式隐身的玩家，其碰撞箱在所有客户端的 F3+B 中都不显示，默认开启。
- *       由服务端决定并逐实体下发，多人游戏中客户端本地的这一项不起作用。
- *       机制详见 {@code StealthHitboxSyncHelper} 的类注释。</li>
- * </ul>
- * </p>
- *
- * @author RoinFlam
- */
 public final class ConfigLoader {
-
-    // ==================== 配置规范 ====================
 
     public static final ForgeConfigSpec COMMON_CONFIG;
     public static final Common COMMON;
@@ -72,16 +25,9 @@ public final class ConfigLoader {
         COMMON_CONFIG = COMMON_BUILDER.build();
     }
 
-    /**
-     * 通用配置类
-     */
     public static class Common {
 
-        // ==================== 日志系统配置 ====================
-
         public final ForgeConfigSpec.BooleanValue enableDetailedLogging;
-
-        // ==================== 附魔系统配置 ====================
 
         public final ForgeConfigSpec.ConfigValue<List<? extends String>> uninstallEnchantment;
         public final ForgeConfigSpec.IntValue rockBlasterMaxRange;
@@ -89,27 +35,17 @@ public final class ConfigLoader {
         public final ForgeConfigSpec.BooleanValue rockBlasterDirectDigOnly;
         public final ForgeConfigSpec.IntValue prayerfulStrikeMaxHealth;
 
-        // ==================== 真伤系统配置 ====================
-
         public final ForgeConfigSpec.BooleanValue enableTrueDamage;
-
-        // ==================== 宝藏附魔配置 ====================
 
         public final ForgeConfigSpec.BooleanValue isTreasureVeryRareEnchantment;
         public final ForgeConfigSpec.BooleanValue isTreasureRareEnchantment;
         public final ForgeConfigSpec.BooleanValue isTreasureUncommonEnchantment;
 
-        // ==================== 游戏平衡配置 ====================
-
         public final ForgeConfigSpec.BooleanValue levelLimit;
         public final ForgeConfigSpec.DoubleValue enchantingDifficulty;
 
-        // ==================== 附魔获取途径平衡配置（v2.4新增） ====================
-
         public final ForgeConfigSpec.BooleanValue useVanillaRarityWeight;
         public final ForgeConfigSpec.BooleanValue allowVillagerBookTrade;
-
-        // ==================== 高等级衰减 ====================
 
         public final ForgeConfigSpec.BooleanValue levelDecayEnabled;
         public final ForgeConfigSpec.IntValue levelDecayThreshold;
@@ -118,12 +54,8 @@ public final class ConfigLoader {
         public final ForgeConfigSpec.BooleanValue levelDecayByMultiple;
         public final ForgeConfigSpec.BooleanValue levelDecayShowInName;
 
-        // ==================== 怪物附魔触发配置（v2.3新增） ====================
-
         public final ForgeConfigSpec.BooleanValue allowMobTriggerEnchantments;
         public final ForgeConfigSpec.BooleanValue allowMobTriggerDeathEnchantments;
-
-        // ==================== 隐身配置（v2.5新增） ====================
 
         public final ForgeConfigSpec.BooleanValue hideStealthHitbox;
 
@@ -133,14 +65,8 @@ public final class ConfigLoader {
         public final ForgeConfigSpec.IntValue incisionMaxLevel;
         public final ForgeConfigSpec.IntValue incisionLethalRetryInterval;
 
-        /**
-         * 构造配置
-         *
-         * @param builder 配置构建器
-         */
         public Common(ForgeConfigSpec.Builder builder) {
 
-            // ========== 日志系统 ==========
             builder.comment("═══════════════════════════════════════════════════════════════")
                     .comment("Logging System Configuration")
                     .comment("日志系统配置")
@@ -160,7 +86,6 @@ public final class ConfigLoader {
 
             builder.pop();
 
-            // ========== 附魔系统 ==========
             builder.comment("")
                     .comment("═══════════════════════════════════════════════════════════════")
                     .comment("Enchantment System Configuration")
@@ -209,7 +134,6 @@ public final class ConfigLoader {
 
             builder.pop();
 
-            // ========== 真伤系统 ==========
             builder.comment("")
                     .comment("═══════════════════════════════════════════════════════════════")
                     .comment("True Damage System Configuration")
@@ -230,7 +154,6 @@ public final class ConfigLoader {
 
             builder.pop();
 
-            // ========== 宝藏附魔配置 ==========
             builder.comment("")
                     .comment("═══════════════════════════════════════════════════════════════")
                     .comment("Treasure Enchantment Configuration")
@@ -257,7 +180,6 @@ public final class ConfigLoader {
 
             builder.pop();
 
-            // ========== 游戏平衡配置 ==========
             builder.comment("")
                     .comment("═══════════════════════════════════════════════════════════════")
                     .comment("Game Balance Configuration")
@@ -277,7 +199,6 @@ public final class ConfigLoader {
                     .comment("1.0 是默认难度。")
                     .defineInRange("enchantingDifficulty", 1.0, 0.1, 10.0);
 
-            // ---------- v2.4新增：附魔台候选权重 ----------
             useVanillaRarityWeight = builder
                     .comment("Map CarianStyle enchantment rarities onto the vanilla weight system.")
                     .comment("将卡利亚式附魔的稀有度映射到原版的权重体系。")
@@ -299,7 +220,6 @@ public final class ConfigLoader {
                     .comment("默认值：true")
                     .define("useVanillaRarityWeight", true);
 
-            // ---------- v2.4新增：村民附魔书交易池 ----------
             allowVillagerBookTrade = builder
                     .comment("Allow CarianStyle enchantments to appear in librarian enchanted book trades.")
                     .comment("是否允许卡利亚式附魔出现在图书管理员的附魔书交易中。")
@@ -317,7 +237,6 @@ public final class ConfigLoader {
 
             builder.pop();
 
-            // ========== 高等级衰减 ==========
             builder.comment("")
                     .comment("═══════════════════════════════════════════════════════════════")
                     .comment("High Level Decay")
@@ -380,7 +299,6 @@ public final class ConfigLoader {
 
             builder.pop();
 
-            // ========== 怪物附魔触发配置（v2.3新增） ==========
             builder.comment("")
                     .comment("═══════════════════════════════════════════════════════════════")
                     .comment("Mob Enchantment Trigger Configuration")
@@ -419,7 +337,6 @@ public final class ConfigLoader {
 
             builder.pop();
 
-            // ========== 隐身配置（v2.5新增） ==========
             builder.comment("")
                     .comment("═══════════════════════════════════════════════════════════════")
                     .comment("Stealth Configuration")
@@ -500,118 +417,49 @@ public final class ConfigLoader {
         }
     }
 
-    // ==================== 便捷访问属性 ====================
-
-    /** 是否启用详细日志 */
     public static boolean enableDetailedLogging = false;
 
-    /** 禁用的附魔ID列表 */
     public static String[] uninstallEnchantment = new String[0];
 
-    /**
-     * 配置版本号：每次 {@link #bake()} 同步完静态字段后加一，0 表示配置还没加载过。
-     * {@code EnchantmentBase#isDisabled()} 用它判断自己缓存的禁用状态是不是过期了。
-     */
+    // EnchantmentBase#isDisabled() 拿它判断自己缓存的禁用状态是不是过期了；0 表示配置还没加载过
     private static final AtomicInteger BAKE_GENERATION = new AtomicInteger();
 
-    /** 碎岩者最大范围 */
     public static int rockBlasterMaxRange = 10;
 
-    /** 碎岩者是否抑制常见石头掉落物 */
     public static boolean rockBlasterSuppressCommonDrops = false;
 
-    /** 碎岩者是否只从玩家亲手挖掉的方块连带挖 */
     public static boolean rockBlasterDirectDigOnly = true;
 
-    /** 祈祷打击最大生命值 */
     public static int prayerfulStrikeMaxHealth = 1000;
 
-    /** 是否启用高级真伤系统 */
     public static boolean enableTrueDamage = true;
 
-    /** 超稀有附魔是否为宝藏 */
     public static boolean isTreasureVeryRaryEnchantment = false;
 
-    /** 稀有附魔是否为宝藏 */
     public static boolean isTreasureRaryEnchantment = false;
 
-    /** 罕见附魔是否为宝藏 */
     public static boolean isTreasureUncommonEnchantment = false;
 
-    /** 是否启用等级限制 */
     public static boolean levelLimit = false;
 
-    /** 附魔难度倍率 */
     public static double enchantingDifficulty = 1.0;
 
-    /**
-     * 是否把模组稀有度映射到原版权重体系（v2.4新增）
-     * <p>
-     * 默认 true。原版附魔台按 {@code getRarity().getWeight()} 加权抽取候选
-     * （COMMON=10、UNCOMMON=5、RARE=2、VERY_RARE=1），
-     * 而 {@code EnchantmentBase} 的主构造函数只能在 super() 阶段传占位值 COMMON，
-     * 若不做映射，全部模组附魔都是权重 10，会把原版附魔挤出候选池。
-     * </p>
-     * <p>
-     * 副作用：铁砧合成花费同样读取稀有度，Rare / Very Rare 档会变贵。
-     * 设为 false 可恢复旧行为。
-     * </p>
-     */
+    // EnchantmentBase 的主构造在 super() 阶段只能传占位的 COMMON，不映射的话模组附魔全是权重 10，会把原版附魔挤出附魔台候选池。
+    // 副作用是铁砧花费也读稀有度，Rare / Very Rare 档会变贵。
     public static boolean useVanillaRarityWeight = true;
 
-    /**
-     * 是否允许模组附魔进入村民附魔书交易池（v2.4新增）
-     * <p>
-     * 默认 false。1.20.1 的 {@code VillagerTrades.EnchantBookForEmeralds}
-     * 是从所有 {@code isTradeable()} 为 true 的附魔里<b>等概率</b>抽取，不看权重。
-     * 一百多个模组附魔全部可交易会把原版约 40 个的池子撑到 150+，
-     * 导致「经验修补」等原版关键附魔的出现概率掉到原来的四分之一左右。
-     * </p>
-     * <p>
-     * 不影响附魔台与战利品箱的获取途径。
-     * </p>
-     */
+    // 1.20.1 的 VillagerTrades.EnchantBookForEmeralds 从可交易附魔里等概率抽，不看权重；
+    // 一百多个模组附魔进池会把经验修补这类原版附魔的概率压到原来的四分之一左右。
     public static boolean allowVillagerBookTrade = false;
 
-    /**
-     * 是否允许非玩家生物触发卡利亚式附魔
-     * <p>
-     * 默认 true（允许）。关闭后可大幅降低存在大量附魔怪物时的服务器开销，
-     * 因为 EnchantmentEventHandler 会在伤害事件扫描入口直接跳过非玩家持有者。
-     * </p>
-     * <p>
-     * 注意：仅作用于走中央事件处理器路径的附魔。部分使用独立 @SubscribeEvent
-     * 监听器的附魔不受此开关影响。
-     * </p>
-     */
+    // 只管走中央事件处理器的附魔，自己用 @SubscribeEvent 监听的不受这个开关影响
     public static boolean allowMobTriggerEnchantments = true;
 
-    /**
-     * 是否允许非玩家生物触发死亡/濒死类附魔
-     * <p>
-     * 默认 false（拦截）。覆盖范围：
-     * <ul>
-     *   <li>所有 DEAD 分类附魔（猩红艾奥尼亚、发狂扩散、巨剑阵、古龙雷击）</li>
-     *   <li>RECOLLECT 分类中的濒死触发型附魔（满月、死诞者、时间逆转）</li>
-     * </ul>
-     * </p>
-     * <p>
-     * 建议保持禁用，避免精英怪/Boss获得复活、范围反伤等过强能力，防止玩家"被打破防"。
-     * </p>
-     * <p>
-     * 仅当 {@link #allowMobTriggerEnchantments} 为 true 时才会被检查；
-     * 若通用开关为 false，则死亡类附魔自然也不会触发。
-     * </p>
-     */
+    // 覆盖全部 DEAD 分类和 RECOLLECT 里濒死触发的满月、死诞者、时间逆转，免得精英怪、Boss 拿到复活和范围反伤；
+    // 只在 allowMobTriggerEnchantments 为 true 时才检查。
     public static boolean allowMobTriggerDeathEnchantments = false;
 
-    /**
-     * 是否对所有客户端隐藏隐身玩家的碰撞箱（v2.5新增）
-     * <p>
-     * 默认 true。只在服务端读取：由 {@code StealthHitboxSyncHelper} 据此决定
-     * 是否给隐身玩家挂上碰撞箱屏蔽序列号，客户端只认序列号、不读本字段。
-     * </p>
-     */
+    // 只在服务端读：StealthHitboxSyncHelper 据此给隐身玩家挂屏蔽序列号，客户端只认序列号
     public static boolean hideStealthHitbox = true;
 
     public static int goldenVowVictimMaxLevel = 0;
@@ -620,23 +468,11 @@ public final class ConfigLoader {
     public static int incisionMaxLevel = 0;
     public static int incisionLethalRetryInterval = 10;
 
-    /**
-     * 效果等级（amplifier + 1）按上限截断，cap 为 0 时原样返回
-     */
+    // level 是 amplifier + 1；cap 为 0 表示不限
     public static int capEffectLevel(int level, int cap) {
         return cap > 0 ? Math.min(level, cap) : level;
     }
 
-    /**
-     * 从配置规范同步到静态字段
-     * <p>
-     * 在配置加载或修改后调用。
-     * v2.2修复：末尾清除所有附魔的禁用状态缓存，确保黑名单变更立即生效。
-     * v2.3新增：同步两个怪物附魔触发开关。
-     * v2.4新增：同步权重映射与村民交易两个开关。
-     * v2.5新增：同步隐身碰撞箱屏蔽开关。
-     * </p>
-     */
     public static void bake() {
         enableDetailedLogging = COMMON.enableDetailedLogging.get();
 
@@ -661,15 +497,12 @@ public final class ConfigLoader {
                 COMMON.levelDecayByMultiple.get(), COMMON.levelDecayMaxLevel.get(),
                 COMMON.levelDecayCurve.get(), COMMON.levelDecayShowInName.get());
 
-        // v2.4新增：同步附魔获取途径平衡开关
         useVanillaRarityWeight = COMMON.useVanillaRarityWeight.get();
         allowVillagerBookTrade = COMMON.allowVillagerBookTrade.get();
 
-        // v2.3新增：同步怪物附魔触发开关
         allowMobTriggerEnchantments = COMMON.allowMobTriggerEnchantments.get();
         allowMobTriggerDeathEnchantments = COMMON.allowMobTriggerDeathEnchantments.get();
 
-        // v2.5新增：同步隐身碰撞箱屏蔽开关
         hideStealthHitbox = COMMON.hideStealthHitbox.get();
 
         goldenVowVictimMaxLevel = COMMON.goldenVowVictimMaxLevel.get();
@@ -681,40 +514,16 @@ public final class ConfigLoader {
         // 静态字段全部换完再递增版本号：isDisabled() 读到新版本号时一定能看到新的 uninstallEnchantment
         BAKE_GENERATION.incrementAndGet();
 
-        // v2.2修复：清除所有附魔的禁用状态缓存
-        // 确保 uninstallEnchantment 配置变更后，isDisabled() 会重新计算
+        // 清掉各附魔缓存的禁用状态，uninstallEnchantment 改了之后 isDisabled() 才会重算
         EnchantmentBase.invalidateAllDisabledCaches();
     }
 
-    /**
-     * 配置版本号，0 表示配置还没加载过（详见 {@link #BAKE_GENERATION}）。
-     */
     public static int bakeGeneration() {
         return BAKE_GENERATION.get();
     }
 
-    /**
-     * uninstallEnchantment 里有没有写到这个附魔。
-     * <p>
-     * <b>问题：</b>以前是拿注解 id 和配置项做 {@code equals}，只认一模一样的 {@code prayerful_strike}。
-     * 下面这些写法都会悄无声息地不生效，「禁用」的附魔照样能从战利品、附魔台里出来，日志里也没有任何提示：
-     * <ul>
-     *   <li>带命名空间：{@code carianstyle:prayerful_strike}（/enchant、/give 指令里写的，物品 NBT 里存的，都是这种）</li>
-     *   <li>大小写不同、首尾多了空格</li>
-     *   <li>照着示例 {@code ["scarlet_rot", "doomed_death"]}，把引号、方括号一起填进了配置界面的一格，
-     *       或者在一格里用逗号写了好几个</li>
-     *   <li>照着注释去 en_us.json 里找，抄成了键名 {@code enchantment.carianstyle.prayerful_strike}</li>
-     * </ul>
-     * </p>
-     * <p>
-     * <b>现在：</b>每一项按逗号拆开，去掉首尾的空白、引号、方括号，转小写，
-     * 再去掉 {@code carianstyle:} 或 {@code enchantment.carianstyle.} 前缀后比较。
-     * 附魔 id 只由小写字母、数字和下划线组成，不会含这些字符，所以放宽之后不会误伤别的附魔；
-     * 别的命名空间（如 {@code minecraft:xxx}）仍然对不上。
-     * </p>
-     *
-     * @param id 附魔注解里的 id（即注册名的路径部分），如 {@code prayerful_strike}
-     */
+    // 放宽比对：玩家常照着指令、NBT、语言文件或配置示例抄，带命名空间、引号、方括号、大小写不同，原样比对会悄悄不生效。
+    // 附魔 id 只有小写字母、数字和下划线，放宽了也不会误伤；别的命名空间照样对不上。
     public static boolean isEnchantmentUninstalled(String id) {
         String[] list = uninstallEnchantment;
         if (list == null || list.length == 0 || id == null) {
@@ -728,9 +537,6 @@ public final class ConfigLoader {
         return false;
     }
 
-    /**
-     * uninstallEnchantment 的某一项是否写到了这个附魔，规则同 {@link #isEnchantmentUninstalled(String)}。
-     */
     public static boolean entryNamesEnchantment(String entry, String id) {
         if (entry == null || id == null) {
             return false;
@@ -768,14 +574,11 @@ public final class ConfigLoader {
         return Character.isWhitespace(c) || c == '"' || c == '\'' || c == '[' || c == ']' || c == '“' || c == '”';
     }
 
-    /**
-     * 配置文件加载或重载完成后由平台入口调用（Forge 的配置事件、Fabric 上 Forge Config API Port 的回调）。
-     */
+    // Forge 的配置事件和 Fabric 上 Forge Config API Port 的回调都走这里
     public static void onLoaded() {
         bake();
     }
 
-    // 私有构造函数，防止实例化
     private ConfigLoader() {
     }
 }
