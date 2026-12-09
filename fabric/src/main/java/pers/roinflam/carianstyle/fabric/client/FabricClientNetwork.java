@@ -8,9 +8,6 @@ import pers.roinflam.carianstyle.network.CarianNetwork;
 
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Fabric 客户端的收包处理器：登录阶段版本握手的回包，和 {@link CarianNetwork#PACKETS} 里各个包的处理。
- */
 public final class FabricClientNetwork {
 
     private static boolean registered;

@@ -18,10 +18,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * 自测用玩家：Fabric 的 {@code FakePlayer} 对任何伤害 {@code isInvulnerableTo} 都为真，出生保护又只在 tick 里递减，
- * 这里把两样都关掉；统计记到自己的表里，游戏事件记一行，方便断言先后。只在开发运行里用（字段按 Mojmap 名反射）。
- */
+// Fabric 的 FakePlayer 对任何伤害 isInvulnerableTo 都为真，出生保护又只在 tick 里递减，这里两样都关掉。
+// 只在开发运行里用，字段按 Mojmap 名反射。
 public class TestPlayer extends FakePlayer {
 
     public final Map<ResourceLocation, Integer> customStats = new HashMap<>();
@@ -58,7 +56,7 @@ public class TestPlayer extends FakePlayer {
         super.gameEvent(event);
     }
 
-    /** 攻击蓄力拉满（假玩家不 tick，蓄力不会自己涨） */
+    // 假玩家不 tick，蓄力不会自己涨
     public void fullCharge() {
         this.attackStrengthTicker = 1000;
     }

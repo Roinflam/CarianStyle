@@ -10,14 +10,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import pers.roinflam.carianstyle.fabric.FabricClientEvents;
 
-/**
- * 玩家渲染前事件（隐身藏模型用）。Fabric API 没有可取消的玩家渲染前回调，自己注入。
- * <p>
- * 位置和 Forge 相同：{@code PlayerRenderer#render} 里 {@code setModelProperties} 之后、调父类渲染之前。
- * 取消就直接返回，模型、盔甲、手持物、名牌都不画，生物渲染末尾的事件也不会发；碰撞箱和影子不走这条路，另有 mixin 管。
- * 方法写全描述符，避开编译器生成的两个桥方法。
- * </p>
- */
+// Fabric API 没有可取消的玩家渲染前回调。位置同 Forge：setModelProperties 之后、调父类渲染之前；碰撞箱和影子不走这条路，另有 mixin 管。
+// 方法写全描述符，避开编译器生成的两个桥方法。
 @Mixin(PlayerRenderer.class)
 public abstract class MixinPlayerRendererPre {
 

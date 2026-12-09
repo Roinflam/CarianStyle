@@ -14,13 +14,8 @@ import pers.roinflam.carianstyle.utils.util.LogUtil;
 
 import javax.annotation.Nonnull;
 
-/**
- * Forge 客户端入口：配置界面、按键、HUD 层和客户端设置阶段。
- * <p>
- * Forge 1.20.1 一个模组只能有一个 {@code @Mod} 类，所以由主类构造器在客户端上调 {@link #init}；
- * 专用服上不调，本类和它引用的客户端类都不会被加载。
- * </p>
- */
+// Forge 1.20.1 一个模组只能有一个 @Mod 类，所以由主类构造器在客户端上调 init；
+// 专用服上不调，这里引用的客户端类都不会加载。
 public final class ForgeClientEntry {
 
     private static boolean done;
@@ -28,11 +23,7 @@ public final class ForgeClientEntry {
     private ForgeClientEntry() {
     }
 
-    /**
-     * 只许调一次，在主类构造器里调（按键、HUD 层要赶在各自的注册事件之前记下）。
-     *
-     * @param modEventBus 本模组的模组总线
-     */
+    // 在主类构造器里调：按键、HUD 层要赶在各自的注册事件之前记下
     public static void init(@Nonnull IEventBus modEventBus) {
         if (done) {
             throw new IllegalStateException("Forge 客户端入口已经初始化过了");
@@ -54,9 +45,6 @@ public final class ForgeClientEntry {
         modEventBus.addListener(ForgeClientEntry::clientSetup);
     }
 
-    /**
-     * 客户端设置阶段。
-     */
     private static void clientSetup(final FMLClientSetupEvent event) {
         LogUtil.separator();
         LogUtil.info("卡利亚式附魔 - 开始客户端设置阶段");

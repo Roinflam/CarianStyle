@@ -16,10 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * NeoForge / Forge 式的分段转发：拿另一条总线扮平台总线，上面挂「别的模组」的监听和五档转发监听
- * （和平台模块的转发层一样都是 receiveCanceled = true），检查先后、改值、取消、包装对象身份、弱引用、并发。
- */
+// 拿另一条总线扮平台总线，转发监听和平台模块的转发层一样挂成 receiveCanceled = true
 class PhasedForwarderTest {
 
     static final List<String> LOG = new ArrayList<>();
@@ -29,15 +26,12 @@ class PhasedForwarderTest {
         LOG.clear();
     }
 
-    // ---------- 本模组的事件和平台事件 ----------
-
     public abstract static class HealEvent extends Event implements ICancellableEvent {
         public abstract float getAmount();
 
         public abstract void setAmount(float a);
     }
 
-    /** 假装的平台事件（在平台总线上发）。 */
     public static class PlatformHeal extends Event implements ICancellableEvent {
         float amount;
 
@@ -92,8 +86,6 @@ class PhasedForwarderTest {
         }
     }
 
-    // ---------- 本模组监听 ----------
-
     public static class ModListeners {
         static int highestId;
         static boolean sameObject = true;
@@ -127,8 +119,6 @@ class PhasedForwarderTest {
         }
     }
 
-    // ---------- 别的模组（挂在平台总线上） ----------
-
     public static class OtherMod {
         @SubscribeEvent(priority = EventPriority.HIGH)
         public static void high(PlatformHeal e) {
@@ -150,7 +140,6 @@ class PhasedForwarderTest {
         }
     }
 
-    /** 五档转发监听挂到平台总线上，和平台模块转发层的做法一样。 */
     static PhasedForwarder<PlatformHeal, Wrapped> bridge(CarianEventBus platform, CarianEventBus mod) {
         PhasedForwarder<PlatformHeal, Wrapped> f = new PhasedForwarder<>(mod, Wrapped.class, Wrapped::new);
         for (EventPriority p : EventPriority.values()) {
@@ -158,8 +147,6 @@ class PhasedForwarderTest {
         }
         return f;
     }
-
-    // ---------- 小样原有的断言 ----------
 
     @Test
     void interleavesWithOtherModsAndKeepsOneWrapper() {
@@ -188,8 +175,6 @@ class PhasedForwarderTest {
         assertEquals(List.of("mod.HIGHEST amount=3.0", "other.HIGH amount=3.0", "mod.HIGH", "mod.NORMAL amount=4.0",
                 "other.NORMAL cancel", "mod.LOWEST(rc) canceled=true"), LOG);
     }
-
-    // ---------- 加项 ----------
 
     @Test
     void modCancelIsVisibleToOtherMods() {
@@ -353,8 +338,6 @@ class PhasedForwarderTest {
         assertEquals(0, f.liveSize());
     }
 
-    // ---------- 监听全在同一档 ----------
-
     @Test
     void singlePhaseBuildsOneWrapperWithoutTable() {
         CarianEventBus mod = new CarianEventBus();
@@ -501,8 +484,6 @@ class PhasedForwarderTest {
         assertEquals(List.of("high", "normal"), LOG);
         assertEquals(0, f.liveSize());
     }
-
-    // ---------- 一次分发用同一份监听表、重入 ----------
 
     @Test
     void listenersAddedOrRemovedMidDispatchWaitForNextEvent() {

@@ -19,9 +19,6 @@ import pers.roinflam.carianstyle.scan.SubscriberSide;
 import pers.roinflam.carianstyle.utils.Reference;
 import pers.roinflam.carianstyle.utils.util.LogUtil;
 
-/**
- * 卡利亚式附魔模组主类
- */
 @Mod(Reference.MOD_ID)
 public class CarianStyle {
 
@@ -35,16 +32,14 @@ public class CarianStyle {
 
         try {
             LogUtil.info("卡利亚式附魔 - 正在注册网络通信处理器");
-            // 主通道和可视化通道（叠层 HUD、自绘特效）都照 CarianNetwork 的表登记
             ForgeModEvents.registerNetwork();
             LogUtil.info("卡利亚式附魔 - 网络通信处理器注册成功");
             LogUtil.info("卡利亚式附魔 - 可视化网络通道注册成功");
 
-            // 获取模组事件总线
             IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
             ForgeForwarding.install(FMLEnvironment.dist, modEventBus);
 
-            // 注册配置：回调先挂再登记
+            // 配置回调要在登记配置之前挂上
             ForgeModEvents.register(modEventBus);
             ModLoadingContext.get().registerConfig(
                     net.minecraftforge.fml.config.ModConfig.Type.COMMON,
@@ -63,11 +58,9 @@ public class CarianStyle {
             ForgePlatformRegistry.attach(modEventBus);
             LogUtil.info("卡利亚式附魔 - 游戏内容注册器挂载完成");
 
-            // 注册设置事件
             modEventBus.addListener(this::commonSetup);
 
-            // 照构建时生成的订阅清单把订阅类登记到本模组总线：先两端的，客户端再登记仅客户端的。
-            // 放在构造器最后，和平台自动登记订阅类的时机一样（模组实例建好之后），订阅类的静态初始化照旧晚于内容注册
+            // 放在构造器最后，和平台自动登记订阅类的时机一样（模组实例建好之后），订阅类的静态初始化要晚于内容注册
             LogUtil.info("卡利亚式附魔 - 正在登记事件订阅类");
             int subscribers = CarianSubscribers.register(SubscriberSide.BOTH, CarianBus::register).size();
             if (Services.platform().isClient()) {
@@ -75,7 +68,6 @@ public class CarianStyle {
             }
             LogUtil.info("卡利亚式附魔 - 事件订阅类登记完成，共 %d 个", subscribers);
 
-            // 配置界面、按键、HUD 层和客户端设置阶段
             if (Services.platform().isClient()) {
                 ForgeClientEntry.init(modEventBus);
             }
@@ -88,9 +80,6 @@ public class CarianStyle {
         }
     }
 
-    /**
-     * 通用设置阶段（客户端和服务端都执行）
-     */
     private void commonSetup(final FMLCommonSetupEvent event) {
         LogUtil.separator();
 

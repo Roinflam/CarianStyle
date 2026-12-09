@@ -79,18 +79,13 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
-/**
- * 逻辑事件自测（专用服）：{@code -Dcarianstyle.selftest=logic} 时由 {@code FabricLogicEvents} 反射挂上。
- * 服务端起好之后按 tick 分几步跑，每条断言打一行 {@code [SELFTEST] 名字 PASS|FAIL 实际值}，跑完 halt。
- * 只经 {@link CarianBus#on} 监听，不碰 Fabric API 的回调（服务端起好、每 tick 推进本身也走自带总线，顺带验那几个回调）。
- */
+// -Dcarianstyle.selftest=logic 时由 FabricLogicEvents 反射挂上。
+// 只经 CarianBus.on 监听，不碰 Fabric API 的回调：服务端起好、每 tick 推进本身也走自带总线，顺带验那几个回调。
 public final class LogicSelfTest {
 
     private static final Logger OUT = LoggerFactory.getLogger("carianstyle-selftest");
 
-    // ==================== 伤害三段 / 死亡的记录器 ====================
-
-    /** 一次发出的上下文；用例的处理器改 amount、置 canceled，记录器写回真正的事件。 */
+    // 用例的处理器只改 amount、置 canceled，由记录器写回真正的事件
     static final class Ev {
         final String stage;
         final LivingEntity entity;
@@ -124,15 +119,12 @@ public final class LogicSelfTest {
     static final Map<Object, String> LABELS = new IdentityHashMap<>();
     private static int depth;
 
-    /** 其余事件：按类记下收到的事件，用例可以临时挂处理器 */
     private static final Map<Class<?>, List<Event>> SEEN = new LinkedHashMap<>();
     private static final Map<Class<?>, Consumer<Event>> HANDLERS = new HashMap<>();
     private static final BlockPos STALE_MARK = new BlockPos(0, -60, 0);
     private static LivingEntity tickTarget;
     private static int tickSeen;
     private static boolean tickCancel;
-
-    // ==================== 跑的状态 ====================
 
     private static MinecraftServer server;
     private static ServerLevel level;
@@ -156,8 +148,6 @@ public final class LogicSelfTest {
 
     private LogicSelfTest() {
     }
-
-    // ==================== 挂上 ====================
 
     public static void install() {
         OUT.info("[SELFTEST] logic group installed");
@@ -240,7 +230,6 @@ public final class LogicSelfTest {
                 e.setCanceled(true);
             }
         });
-        // 常驻：末影龙死亡动画里每份经验都记下、改成 0
         CarianBus.on(LivingExperienceDropEvent.class, EventPriority.HIGHEST, false, e -> {
             if (dragon != null && e.getEntity() == dragon) {
                 DRAGON_XP.add(e.getDroppedExperience());
@@ -318,8 +307,6 @@ public final class LogicSelfTest {
         }
     }
 
-    // ==================== 推进 ====================
-
     private static void onStarted(MinecraftServer s) {
         server = s;
         level = s.overworld();
@@ -375,8 +362,6 @@ public final class LogicSelfTest {
             s.halt(false);
         }
     }
-
-    // ==================== 工具 ====================
 
     private static void ok(String name, boolean cond, Object actual) {
         if (cond) {
@@ -462,12 +447,7 @@ public final class LogicSelfTest {
         return sum;
     }
 
-    // ==================== 第 1 步：注入点全部应用、准备实体 ====================
-
-    /**
-     * 每个目标类先加载一遍（mixin 在类加载时应用，配置 defaultRequire = 1，有一处找不到注入点就会在这里抛错），
-     * 再数合进去的处理器方法个数。
-     */
+    // mixin 在类加载时应用，配置是 defaultRequire = 1，有一处找不到注入点就会在先加载目标类这一步抛错
     private static void injectionChecks() {
         Map<String, Integer> expect = new LinkedHashMap<>();
         // 12 个事件 / 伤害注入点，另有 common 的 addEffect 参数改写 1 个、访问器 5 个（静态访问器不合进目标类）
@@ -585,8 +565,6 @@ public final class LogicSelfTest {
         armored.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
         // 原版装备属性要等实体 tick 一次才生效
     }
-
-    // ==================== 伤害三段 ====================
 
     private static void damageTests() {
         basicSuite();
@@ -720,7 +698,6 @@ public final class LogicSelfTest {
                 "stat=" + st + " hp=" + v.getHealth() + " log=" + log());
     }
 
-    /** 伤害阶段里对另一个实体、对同一个实体再 hurt */
     private static void nestedSuite() {
         reset();
         Villager a = villager("nA");
@@ -776,10 +753,7 @@ public final class LogicSelfTest {
         }
     }
 
-    /**
-     * 跳过第二次吸收扣减：吸收 4、打 3（全被吸收，伤害段拿到 0）、伤害段改成 5 → 扣 5 血、吸收剩 1。
-     * 原版不跳过时第二次 setAbsorptionAmount(1 − 5) 会把剩下的 1 也扣掉。玩家只有一次扣减，原版就是剩 1。
-     */
+    // 吸收 4、打 3（全被吸收，伤害段拿到 0）、伤害段改成 5 → 扣 5 血；玩家只有一次扣减，吸收剩 1
     private static void absorptionSkipTests() {
         {
             reset();
@@ -801,8 +775,6 @@ public final class LogicSelfTest {
                     log() + " hp=" + p.getHealth() + " abs=" + p.getAbsorptionAmount());
         }
     }
-
-    // ==================== 死亡 ====================
 
     private static void dieTests() {
         {
@@ -899,8 +871,6 @@ public final class LogicSelfTest {
                 v == null ? "null" : "alive=" + v.isAlive() + " removed=" + v.isRemoved() + " deathTime=" + v.deathTime + " hp=" + v.getHealth());
     }
 
-    // ==================== 暴击 ====================
-
     private static float attackOnce(String label, float mul, boolean airborne) {
         return attackOnce(label, mul, airborne, false);
     }
@@ -948,8 +918,6 @@ public final class LogicSelfTest {
                 f + " vanilla=" + lastVanillaCrit + " events=" + critEvents);
         reset();
     }
-
-    // ==================== 攻击蓄力重置时机 ====================
 
     private static void chargeTests() {
         {
@@ -1009,7 +977,6 @@ public final class LogicSelfTest {
             p.attack(item);
             ok("charge_not_attackable_no_reset", p.strengthTicker() == 1000, "ticker=" + p.strengthTicker());
         }
-        // 嵌套：攻击阶段里让同一个玩家再打另一个目标，外层伤害段读到的蓄力
         {
             reset();
             TestPlayer p = player("chg_nest");
@@ -1095,8 +1062,6 @@ public final class LogicSelfTest {
         }
     }
 
-    // ==================== 附魔等级 ====================
-
     private static void enchantLevelTests() {
         ItemStack sword = new ItemStack(Items.IRON_SWORD);
         sword.enchant(Enchantments.SHARPNESS, 2);
@@ -1118,8 +1083,6 @@ public final class LogicSelfTest {
         int byEntity = EnchantmentHelper.getEnchantmentLevel(Enchantments.SHARPNESS, p);
         ok("ench_level_by_entity_slot", byEntity == 2, byEntity);
     }
-
-    // ==================== 其余逻辑事件逐个触发 ====================
 
     private static void eventTests() {
         healTests();
@@ -1326,10 +1289,7 @@ public final class LogicSelfTest {
         ok("player_tick_pre", n == 1, act);
     }
 
-    // ==================== 要过几 tick 的 ====================
-
     private static void startAsyncTests() {
-        // 箭射中村民：命中事件（不发 MISS）+ 三段
         // 放在出生点上方 60 格的空中，路径上不会有方块
         BlockPos sp = level.getSharedSpawnPos();
         arrowTarget = spawnAt(EntityType.VILLAGER, "arrow_v", 0.0, 60, -14);
@@ -1339,7 +1299,6 @@ public final class LogicSelfTest {
         level.addFreshEntity(arrow);
         SPAWNED.add(arrow);
 
-        // 僵尸疣猪兽：大脑记忆选目标那条路（StartAttacking），常驻监听一律取消
         zoglin = EntityType.ZOGLIN.create(level);
         zoglin.moveTo(sp.getX() + 0.5 + 2, sp.getY() + 1, sp.getZ() + 0.5 + 2, 0F, 0F);
         zoglin.setPersistenceRequired();
@@ -1375,7 +1334,6 @@ public final class LogicSelfTest {
             noMiss &= e.getRayTraceResult().getType() != HitResult.Type.MISS;
             entityHit |= e.getRayTraceResult().getType() == HitResult.Type.ENTITY && e.getEntity() == arrow;
         }
-        // 三段只看这只村民、伤害直接来源是这支箭的
         boolean atk = false;
         boolean hurt = false;
         boolean dmg = false;

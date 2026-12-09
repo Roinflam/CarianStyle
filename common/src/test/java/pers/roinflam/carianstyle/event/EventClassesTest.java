@@ -12,13 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 平台事件类的结构、双端 / 仅客户端订阅类的参数检查。
- * <p>
- * 单测的类路径上没有原版类，带原版类型的字段型实现在测试台的总线场景里、真服务端上验；
- * 这里只按类名加载（加载类不解析方法签名里的原版类型）。
- * </p>
- */
+// 单测的类路径上没有原版类，带原版类型的字段型实现在测试台的总线场景里、真服务端上验；
+// 这里只按类名加载，加载类不解析方法签名里的原版类型。
 class EventClassesTest {
 
     private static Class<?> c(String simple) throws ClassNotFoundException {

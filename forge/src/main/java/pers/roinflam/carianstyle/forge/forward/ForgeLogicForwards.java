@@ -43,13 +43,7 @@ import static pers.roinflam.carianstyle.forge.forward.ForgeForwarding.forward;
 import static pers.roinflam.carianstyle.forge.forward.ForgeForwarding.forwardTick;
 import static pers.roinflam.carianstyle.forge.forward.ForgeForwarding.target;
 
-/**
- * 逻辑类（双端都有）Forge 事件的直通包装和转发登记。
- * <p>
- * 包装类只弱引用 Forge 事件（{@link WeakEventRef}），成员当场读写 Forge 事件；Forge 事件可取消的，包装类都实现取消接口，
- * 取消状态读写 Forge 事件本身。分发结束之后不能再读包装对象。
- * </p>
- */
+// 包装类只弱引用 Forge 事件，成员和取消状态都当场读写 Forge 事件本身，分发结束之后不能再读包装对象
 final class ForgeLogicForwards {
 
     private ForgeLogicForwards() {
@@ -370,8 +364,7 @@ final class ForgeLogicForwards {
             return e.get().isCanceled();
         }
 
-        // Forge 47 把 setCanceled 标成待删、推荐 setImpactResult，但取消仍然有效（ForgeEventFactory 取消时按 SKIP_ENTITY 处理），
-        // 本模组原来的监听用的就是取消
+        // Forge 47 把 setCanceled 标成待删、推荐 setImpactResult，但取消仍然有效（ForgeEventFactory 取消时按 SKIP_ENTITY 处理）
         @SuppressWarnings("removal")
         @Override
         public void setCanceled(boolean canceled) {

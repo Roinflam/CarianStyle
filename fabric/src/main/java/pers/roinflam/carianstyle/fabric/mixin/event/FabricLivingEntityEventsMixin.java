@@ -30,10 +30,7 @@ import pers.roinflam.carianstyle.event.impl.MobEffectAddedEventImpl;
 import pers.roinflam.carianstyle.event.impl.MobEffectExpiredEventImpl;
 import pers.roinflam.carianstyle.event.impl.MobEffectRemoveEventImpl;
 
-/**
- * {@code LivingEntity} 上的逻辑事件，位置照 Forge 1.20.1 打补丁的同一处（伤害三段在 {@code mixin/damage}）。
- * 本模组只对死亡、治疗、生物 tick 取消，别的不写取消分支。
- */
+// 位置照 Forge 1.20.1 打补丁的同一处。本模组只对死亡、治疗、生物 tick 取消，别的不写取消分支。
 @Mixin(LivingEntity.class)
 public abstract class FabricLivingEntityEventsMixin {
 

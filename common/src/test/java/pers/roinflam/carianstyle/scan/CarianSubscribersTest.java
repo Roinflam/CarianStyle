@@ -9,7 +9,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** 照清单登记：按端过滤、按清单顺序、先初始化类、每端只许一次、类不存在就抛异常。 */
 class CarianSubscribersTest {
 
     static boolean bothAInitialized;

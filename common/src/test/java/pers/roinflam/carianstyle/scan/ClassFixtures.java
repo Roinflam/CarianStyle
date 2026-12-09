@@ -12,19 +12,12 @@ import java.nio.file.Path;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 
-/**
- * 测试夹具：用 ASM 直接造类文件。
- * <p>
- * 注解只按描述符写进类文件，不需要注解类真的存在，所以测试不依赖总线包里的注解类。
- * 造出来的类都能被类加载器加载（有公开无参构造器）。
- * </p>
- */
+// 注解只按描述符写进类文件，不需要注解类真的存在，所以测试不依赖总线包里的注解类
 public final class ClassFixtures {
 
     private ClassFixtures() {
     }
 
-    /** 一个类的写法 */
     public static final class Spec {
         final String binaryName;
         String superName = "java/lang/Object";
@@ -53,12 +46,11 @@ public final class ClassFixtures {
             return this;
         }
 
-        /** 加一个静态监听方法，参数类型给内部名（如 pers/roinflam/carianstyle/event/client/RenderX） */
+        // 参数类型给内部名，如 pers/roinflam/carianstyle/event/client/RenderX
         public Spec listener(String name, String paramInternalName, boolean annotated) {
             return method(name, "(L" + paramInternalName + ";)V", annotated);
         }
 
-        /** 加一个静态方法，直接给方法描述符 */
         public Spec method(String name, String descriptor, boolean annotated) {
             this.listenerName = name;
             this.listenerDescriptor = descriptor;
@@ -127,7 +119,6 @@ public final class ClassFixtures {
         return cw.toByteArray();
     }
 
-    /** 把类写到 root 下对应的包目录里 */
     public static Path write(Path root, Spec s) throws IOException {
         Path file = root.resolve(s.binaryName.replace('.', '/') + ".class");
         Files.createDirectories(file.getParent());
@@ -135,14 +126,12 @@ public final class ClassFixtures {
         return file;
     }
 
-    /** 往 root 下放一个任意文件 */
     public static void writeText(Path root, String relative, String text) throws IOException {
         Path file = root.resolve(relative);
         Files.createDirectories(file.getParent());
         Files.writeString(file, text);
     }
 
-    /** 把 dir 下的全部文件打成 jar */
     public static void jar(Path dir, Path jar) throws IOException {
         try (OutputStream out = Files.newOutputStream(jar); JarOutputStream jos = new JarOutputStream(out);
              var walk = Files.walk(dir)) {

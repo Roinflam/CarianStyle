@@ -12,9 +12,7 @@ import pers.roinflam.carianstyle.fabric.network.FabricHandshake;
 
 import java.util.concurrent.CompletableFuture;
 
-/**
- * 开发客户端上给 TestHelper 的 {@code call} 用的检查入口，只在开发运行时的类路径上，不进 jar。
- */
+// 只在开发运行时的类路径上，不进 jar
 public final class ClientChecks {
 
     private ClientChecks() {

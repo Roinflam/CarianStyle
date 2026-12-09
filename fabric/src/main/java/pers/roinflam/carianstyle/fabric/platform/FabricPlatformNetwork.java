@@ -8,10 +8,6 @@ import pers.roinflam.carianstyle.fabric.network.FabricNetwork;
 import pers.roinflam.carianstyle.platform.PlatformNetwork;
 
 
-/**
- * Fabric 上的 {@link PlatformNetwork}：每种包一个频道（{@link FabricNetwork#channelOf}），
- * 判断和发送都经 {@link ServerPlayNetworking}，判断条件同 Forge。
- */
 public final class FabricPlatformNetwork implements PlatformNetwork {
 
     @Override

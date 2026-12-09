@@ -16,18 +16,9 @@ import pers.roinflam.carianstyle.scan.SubscriberSide;
 import pers.roinflam.carianstyle.utils.Reference;
 import pers.roinflam.carianstyle.utils.util.LogUtil;
 
-/**
- * Fabric 主入口（{@code fabric.mod.json} 的 {@code main}），客户端和专用服都会调。
- * <p>
- * 先后照 Forge 主类构造器：事件转发 → 网络 → 配置 → 注册内容 → 附魔 → 事件订阅类 → 通用设置。和 Forge 的差别：
- * </p>
- * <ul>
- *   <li>Fabric 当场注册，没有注册事件可等，内容和附魔必须在这里声明完；</li>
- *   <li>没有「通用设置阶段」，{@link CarianStyleCommon#setup} 放在最后直接调（入口在主线程上逐个模组执行，不用排队）；</li>
- *   <li>没有「加载完成」事件。专用服上本模组的监听到这里都登记完了，直接在入口末尾检查转发表；
- *       客户端还有客户端入口要声明客户端事件，检查放在客户端入口末尾。</li>
- * </ul>
- */
+// 先后照 Forge 主类构造器。Fabric 当场注册，没有注册事件可等，内容和附魔必须在这里声明完。
+// 没有通用设置阶段，CarianStyleCommon.setup 放在最后直接调（入口在主线程上逐个模组执行，不用排队）。
+// 没有加载完成事件：专用服在入口末尾检查转发表；客户端要等客户端入口把客户端事件声明完，检查放在客户端入口末尾。
 public final class CarianStyleFabric implements ModInitializer {
 
     @Override
@@ -56,7 +47,6 @@ public final class CarianStyleFabric implements ModInitializer {
             // 生物 tick、伤害三段由 mixin 发，其余由逻辑类转发，都在列表里
             CarianBus.provide(FabricLogicEvents.forwardedEvents().toArray(new Class<?>[0]));
 
-            // 照构建时生成的订阅清单登记订阅类：先两端的，客户端再登记仅客户端的（同 Forge，登记在主入口里做）
             LogUtil.info("卡利亚式附魔 - 正在登记事件订阅类");
             int subscribers = CarianSubscribers.register(SubscriberSide.BOTH, CarianBus::register).size();
             if (Services.platform().isClient()) {
@@ -78,15 +68,9 @@ public final class CarianStyleFabric implements ModInitializer {
         }
     }
 
-    /**
-     * 登记 COMMON 配置（文件名和 Forge 版一样）。
-     * <p>
-     * 先挂加载 / 重载回调再登记：Forge Config API Port 在登记时当场读文件，回调挂晚了第一次加载就收不到，
-     * 配置的版本号一直停在 0。重载回调可能在文件监视线程上执行，{@link ConfigLoader#onLoaded} 本身按这个前提写。
-     * </p>
-     */
+    // 先挂加载 / 重载回调再登记：Forge Config API Port 在登记时当场读文件，回调挂晚了第一次加载就收不到。
+    // 重载回调可能在文件监视线程上执行，ConfigLoader.onLoaded 本身按这个前提写。
     private static void registerConfig() {
-        // 回调按模组 id 分开，本模组只登记这一份配置
         ModConfigEvents.loading(Reference.MOD_ID).register(config -> ConfigLoader.onLoaded());
         ModConfigEvents.reloading(Reference.MOD_ID).register(config -> ConfigLoader.onLoaded());
         ForgeConfigRegistry.INSTANCE.register(Reference.MOD_ID, ModConfig.Type.COMMON, ConfigLoader.COMMON_CONFIG,

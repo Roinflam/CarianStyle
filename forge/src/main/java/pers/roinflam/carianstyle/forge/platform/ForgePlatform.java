@@ -77,7 +77,7 @@ public final class ForgePlatform implements Platform {
     @Override
     public void popChainBreakExperience(@Nonnull BlockState state, @Nonnull ServerLevel level, @Nonnull BlockPos pos,
                                         int fortuneLevel) {
-        // 精准采集参数写死 0：以前就是这样算的，Forge 版行为不变
+        // 精准采集参数写死 0，和旧版 Forge 掉的经验保持一致
         state.getBlock().popExperience(level, pos,
                 state.getBlock().getExpDrop(state, level, level.random, pos, fortuneLevel, 0) / 2);
     }

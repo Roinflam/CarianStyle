@@ -9,7 +9,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** 读清单：合法的读得对，缺文件、空清单、首行不对、行格式不对、没排序都抛异常。 */
 class ScanIndexReaderTest {
 
     private static final String H = ScanIndex.HEADER;

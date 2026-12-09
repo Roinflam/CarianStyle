@@ -13,19 +13,9 @@ import pers.roinflam.carianstyle.utils.Reference;
 import pers.roinflam.carianstyle.utils.util.LogUtil;
 
 
-/**
- * 进服时的版本握手（登录阶段）。
- * <p>
- * Forge 在登录时按每个通道登记的版本号自动核对，对不上就拒绝连接；Fabric 没有这一步，
- * 没装本模组的客户端照样能进服（注册表同步对没装的客户端直接跳过），进来后碰到本模组的方块、物品就出错，
- * 隐身之类在客户端执行的效果也不起作用。所以 Fabric 上自己握手：服务端在登录查询阶段往
- * {@link #CHANNEL} 发两组版本号，客户端原样回自己的两组，没听懂（没装本模组）或者对不上就断开。
- * </p>
- * <p>
- * 版本号就是 {@link CarianNetwork#MAIN_VERSION}、{@link CarianNetwork#VISUAL_VERSION}，和 Forge 上两个通道登记的版本号是同一对。
- * 装了本模组的客户端进没装的服时服务端不发查询，照常放行。
- * </p>
- */
+// Forge 登录时按通道版本号自动核对，Fabric 没有这一步：没装本模组的客户端照样能进服，碰到本模组的方块、物品就出错，隐身之类客户端效果也不起作用。
+// 所以服务端在登录查询阶段往 CHANNEL 发两组版本号（和 Forge 两个通道登记的是同一对），客户端原样回自己的，没听懂或对不上就断开。
+// 装了本模组的客户端进没装的服时服务端不发查询，照常放行。
 public final class FabricHandshake {
 
     public static final ResourceLocation CHANNEL = new ResourceLocation(Reference.MOD_ID, "handshake");
@@ -36,7 +26,6 @@ public final class FabricHandshake {
     private FabricHandshake() {
     }
 
-    /** 两组版本号 */
     public record Versions(String main, String visual) {
 
         public static Versions current() {
@@ -57,14 +46,12 @@ public final class FabricHandshake {
         }
     }
 
-    /** 本端两组版本号写成的缓冲：服务端的查询和客户端的回包都用它。 */
     public static FriendlyByteBuf currentVersions() {
         FriendlyByteBuf buf = PacketByteBufs.create();
         Versions.current().write(buf);
         return buf;
     }
 
-    /** 服务端：挂上发起查询和核对回包。由主入口调一次。 */
     static void registerServer() {
         ServerLoginConnectionEvents.QUERY_START.register((handler, server, sender, synchronizer) -> {
             // 单人游戏的房主走内存连接，同一个进程，模组一定一样；局域网加入的照常核对

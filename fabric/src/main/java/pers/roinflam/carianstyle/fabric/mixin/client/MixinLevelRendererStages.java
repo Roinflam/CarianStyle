@@ -15,18 +15,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import pers.roinflam.carianstyle.fabric.FabricClientEvents;
 
-/**
- * 世界渲染的「半透明方块之后」阶段，和渲染阶段事件要用的 partialTick。
- * <p>
- * 主发出点是 {@code renderChunkLayer} 里唯一一次 {@code RenderType#clearRenderState} 之前，和 Forge 发这个阶段是同一句；
- * 回退点包住 {@code renderLevel} 里全部 7 处 {@code renderChunkLayer} 调用，半透明那次返回后主点没发就补发。
- * 两处都 {@code require = 0}：渲染模组改掉这些位置时照常启动，只是范围特效不显示，由世界渲染结束时的警告看出来。
- * </p>
- * <p>
- * 优先级必须高于 1000：Sodium 用默认优先级 {@code @Overwrite} 了 {@code renderChunkLayer}，Mixin 不许更低或同级的
- * mixin 往被别人合并过的方法里注入，那时不看 {@code require} 直接报错，客户端启动即崩。
- * </p>
- */
+// 主发出点在 renderChunkLayer 里唯一一次 clearRenderState 之前，和 Forge 发这个阶段是同一句；回退点包住全部 7 处 renderChunkLayer。
+// 两处都 require = 0：渲染模组改掉这些位置时照常启动，只是范围特效不显示，世界渲染结束时会打警告。
+// 优先级必须高于 1000：有渲染模组用默认优先级 @Overwrite 了 renderChunkLayer，Mixin 不许更低或同级的 mixin
+// 往被别人合并过的方法里注入，那时不看 require 直接报错，客户端启动即崩。
 @Mixin(value = LevelRenderer.class, priority = 1500)
 public abstract class MixinLevelRendererStages {
 

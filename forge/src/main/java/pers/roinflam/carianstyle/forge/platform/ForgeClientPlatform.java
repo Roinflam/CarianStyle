@@ -45,11 +45,6 @@ public final class ForgeClientPlatform implements ClientPlatform {
     private record PendingLayer(ResourceLocation id, HudLayer layer) {
     }
 
-    /**
-     * 把按键、HUD 层的注册事件监听挂到模组总线上。客户端入口初始化时调一次。
-     *
-     * @param modEventBus 本模组的模组总线
-     */
     public static synchronized void attach(@Nonnull IEventBus modEventBus) {
         if (attached) {
             throw new IllegalStateException("Forge 客户端平台已经挂过模组总线了");

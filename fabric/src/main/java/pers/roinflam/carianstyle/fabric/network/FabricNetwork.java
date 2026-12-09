@@ -11,17 +11,8 @@ import pers.roinflam.carianstyle.utils.Reference;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Fabric 上的网络登记（服务端和两端共用的部分）。
- * <p>
- * {@link CarianNetwork#PACKETS} 里每种包一个频道 {@code carianstyle:<包名>}，包体就是包类自己的编码，
- * 不像 Forge 那样在通道里加编号。客户端收包的处理器由客户端入口照同一张表另外挂（按频道名取 {@link #channelOf}）。
- * 版本核对不走频道，见 {@link FabricHandshake}。
- * </p>
- * <p>
- * 由主入口调一次 {@link #register}，要早于任何发包。
- * </p>
- */
+// 每种包一个频道 carianstyle:<包名>，包体就是包类自己的编码，不像 Forge 那样在通道里加编号；版本核对不走频道，见 FabricHandshake。
+// register 要早于任何发包。
 public final class FabricNetwork {
 
     private static volatile Map<Class<?>, Channel<?>> channels = Map.of();
@@ -50,7 +41,6 @@ public final class FabricNetwork {
         FabricHandshake.registerServer();
     }
 
-    /** 这种包的频道名，两端都按它登记和收发。 */
     public static ResourceLocation channelId(CarianNetwork.Entry<?> entry) {
         return new ResourceLocation(Reference.MOD_ID, entry.id());
     }

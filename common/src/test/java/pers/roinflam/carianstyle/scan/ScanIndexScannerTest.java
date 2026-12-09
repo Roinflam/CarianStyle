@@ -19,22 +19,19 @@ import static org.junit.jupiter.api.Assertions.*;
 import static pers.roinflam.carianstyle.scan.ClassFixtures.spec;
 import static pers.roinflam.carianstyle.scan.ClassFixtures.write;
 
-/**
- * 生成清单：带 / 不带注解、内部类、仅客户端、排序；违规写法报错；第三道保新（重扫比对）认得出加类、删类、改端。
- */
 class ScanIndexScannerTest {
 
     private static final String CLIENT_EVENT = "pers/roinflam/carianstyle/event/client/RenderLevelStageEvent";
     private static final String COMMON_EVENT = "pers/roinflam/carianstyle/event/LivingTickEvent";
     private static final String MC_CLIENT_TYPE = "net/minecraft/client/Minecraft";
 
-    /** 一套典型夹具：文件系统顺序和类名顺序故意不一致 */
+    // 文件系统顺序和类名顺序故意不一致
     private static void standardFixtures(Path root) throws IOException {
         write(root, spec("fix.b.OuterA").enchantment());
         write(root, spec("fix.b.Outer2").enchantment());
-        write(root, spec("fix.b.Outer$Inner").enchantment());   // 内部类
+        write(root, spec("fix.b.Outer$Inner").enchantment());
         write(root, spec("fix.b.Outer"));                       // 外部类本身没注解
-        write(root, spec("fix.a.Plain"));                       // 什么注解都没有
+        write(root, spec("fix.a.Plain"));
         write(root, spec("fix.Z").enchantment());
         write(root, spec("fix.c.SubDefault").subscriber(null)); // 不写 side = 两端
         write(root, spec("fix.c.SubBoth").subscriber("BOTH").listener("onTick", COMMON_EVENT, true));
@@ -64,7 +61,6 @@ class ScanIndexScannerTest {
                 new ScanIndex.Subscriber(SubscriberSide.CLIENT, "fix.c.SubHelper")), r.subscribers());
         assertTrue(r.warnings().isEmpty(), r.warnings().toString());
 
-        // 写出来的文件逐字核对，再读回来
         Path out = tmp.resolve("out");
         ScanIndexScanner.write(r, out);
         String ench = Files.readString(out.resolve("META-INF/carianstyle/enchantments.list"), StandardCharsets.UTF_8);
@@ -151,8 +147,6 @@ class ScanIndexScannerTest {
         IllegalStateException e = assertThrows(IllegalStateException.class, () -> ScanIndexScanner.scan(List.of(root)));
         assertTrue(e.getMessage().contains("SERVER"), e.getMessage());
     }
-
-    // ==================== 第三道保新 ====================
 
     private static ScanIndexScanner.Result scanned(Path root) throws IOException {
         return ScanIndexScanner.scan(List.of(root));

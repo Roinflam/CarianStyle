@@ -9,14 +9,8 @@ import pers.roinflam.carianstyle.utils.Reference;
 
 import java.util.function.Supplier;
 
-/**
- * Fabric 上的 {@link PlatformRegistry}：当场建对象、当场写进原版注册表。
- * <p>
- * Fabric 没有延迟注册，声明的先后就是建对象的先后：{@code CarianContent.bootstrap} 按方块、方块实体、实体、物品、
- * 药水效果的顺序声明，附魔随后按清单声明，后面的工厂用到前面的内容时已经注册好了。必须在模组入口
- * {@code onInitialize} 里调完，注册表冻结之后再注册，原版会直接抛异常。同名重复注册也由原版注册表抛异常。
- * </p>
- */
+// Fabric 没有延迟注册，声明的先后就是建对象的先后：CarianContent.bootstrap 按方块、方块实体、实体、物品、药水效果的顺序声明，附魔随后，后面的工厂用到前面的内容时已经注册好了。
+// 必须在 onInitialize 里调完，注册表冻结之后再注册原版会直接抛异常；同名重复注册也由原版注册表抛异常。
 public final class FabricPlatformRegistry implements PlatformRegistry {
 
     @Override

@@ -11,14 +11,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import pers.roinflam.carianstyle.fabric.platform.CarianEntityData;
 
-/**
- * 给每个实体加一份跟着存档走的自定义数据（{@link CarianEntityData}），写法同 Forge 的 {@code getPersistentData}：
- * 用到时才建；建过就随实体 NBT 存读（键 {@code CarianStyleData}），读档时存档里没有这个键就保留现有的。
- * <p>
- * 实体换维度时原版按「存一份 NBT、新实体读进来」复制，数据跟着走；玩家死亡重生、从末地回来时新玩家对象不读旧玩家的 NBT，
- * 数据不跟着走，要保留的由本模组的换身复制监听自己拷（同 Forge）。
- * </p>
- */
+// 写法同 Forge 的 getPersistentData：用到时才建，读档时存档里没有这个键就保留现有的。
+// 换维度时数据随 NBT 跟着走；死亡重生、从末地回来时新玩家对象不读旧玩家的 NBT，要保留的由换身复制监听自己拷，同 Forge。
 @Mixin(Entity.class)
 public abstract class FabricEntityPersistentDataMixin implements CarianEntityData {
 

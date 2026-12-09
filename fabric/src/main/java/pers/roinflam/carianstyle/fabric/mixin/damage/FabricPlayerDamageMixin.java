@@ -21,14 +21,8 @@ import pers.roinflam.carianstyle.event.damage.LivingAttackEvent;
 import pers.roinflam.carianstyle.event.damage.LivingDamageEvent;
 import pers.roinflam.carianstyle.event.damage.LivingHurtEvent;
 
-/**
- * 玩家的伤害三段，和攻击蓄力重置挪到 {@code attack} 末尾。
- * <p>
- * {@code Player.actuallyHurt} 不调 super，槽位同 {@link FabricLivingEntityDamageMixin}，只有一次 {@code setAbsorptionAmount}；
- * 方法里调用指令的所有者是 {@code Player}，以后加 INVOKE 注入点要写 {@code Player}。
- * {@code ServerPlayer.hurt} 先做出生保护 / PVP 检查再调 super，不另挂；假玩家对任何伤害都无敌，三段都不发，同 Forge。
- * </p>
- */
+// Player.actuallyHurt 不调 super，槽位同 FabricLivingEntityDamageMixin，只有一次 setAbsorptionAmount；
+// 方法里调用指令的所有者是 Player，以后加 INVOKE 注入点要写 Player。ServerPlayer.hurt 检查完再调 super，不另挂。
 @Mixin(Player.class)
 public abstract class FabricPlayerDamageMixin {
 
@@ -64,14 +58,10 @@ public abstract class FabricPlayerDamageMixin {
         return absorbed;
     }
 
-    /*
-     * 原版在 hurt 之前就重置攻击蓄力（偏移 93，全方法唯一一次），整条伤害事件链读到的都是约 0.1；Forge 挪到了方法最后，
-     * 本模组的满蓄力判断按出手前的蓄力写。这里先不执行，把原操作存进 @Share，attack 返回时补调，别的模组对这次调用的
-     * 包装链照样执行。在重置之前就返回的两条路（目标不可攻击、skipAttackInteraction）本来就不重置，这里也不重置。
-     *
-     * 别的模组可能在 hurt 之后 ci.cancel() 掉 attack 或中途抛异常，走不到 RETURN，蓄力就一直不重置（能连点满伤害）。
-     * 所以推迟时记一笔欠账、补调时销账，下一次玩家 tick 开头还欠着就直接重置。按次数记，嵌套出手内层只销自己那笔。
-     */
+    // 原版在 hurt 之前就重置攻击蓄力（偏移 93，全方法唯一一次），整条伤害事件链读到的都是约 0.1；Forge 挪到了方法最后，满蓄力判断按出手前的蓄力写。
+    // 这里先不执行，把原操作存进 @Share、attack 返回时补调，别的模组对这次调用的包装链照样执行；目标不可攻击、skipAttackInteraction 两条路本来就不重置。
+    // 别的模组可能在 hurt 之后取消 attack 或中途抛异常，走不到 RETURN，蓄力就一直不重置（能连点满伤害）。
+    // 所以推迟时记一笔欠账、补调时销账，下一次玩家 tick 开头还欠着就直接重置；按次数记，嵌套出手内层只销自己那笔。
     @WrapOperation(method = "attack",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;resetAttackStrengthTicker()V"))
     private void carianstyle$deferAttackStrengthReset(Player self, Operation<Void> original,

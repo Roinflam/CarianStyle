@@ -25,16 +25,8 @@ import pers.roinflam.carianstyle.platform.Platform;
 
 import java.nio.file.Path;
 
-/**
- * Fabric 上的 {@link Platform}。
- * <p>
- * 和 Forge 的差别都来自 Fabric 没有对应的扩展点：多部位生物只认原版的末影龙部位；
- * 附魔适用的查询按 Forge 补丁方法的默认实现写（别的模组物品在 Forge 上覆写这些方法改变的结果，
- * 在 Fabric 上没有途径体现）；自定义附魔类型挂不进原版枚举，一律挂 {@code BREAKABLE}，
- * 真正的判定由 {@code mixin/enchant} 在附魔台和 {@code canEnchant} 上改问本模组附魔；
- * 实体持久数据由 {@code mixin/entity} 加在 {@link Entity} 上。
- * </p>
- */
+// 和 Forge 的差别都来自 Fabric 没有对应的扩展点。附魔适用的查询按 Forge 补丁方法的默认实现写，
+// 别的模组物品在 Forge 上覆写这些方法改变的结果，在 Fabric 上没有途径体现。
 public final class FabricPlatform implements Platform {
 
     @Override
@@ -68,23 +60,14 @@ public final class FabricPlatform implements Platform {
         return ((CarianEntityData) entity).carianstyle$getPersistentData();
     }
 
-    /**
-     * 问 {@link PlayerBlockBreakEvents#BEFORE}：领地、保护类模组在这里拒绝。
-     * 本模组自己的破坏方块监听也挂在这个回调上（排在默认阶段之后），和 Forge 上探测事件同样会经过本模组的监听。
-     */
+    // 领地、保护类模组在 PlayerBlockBreakEvents.BEFORE 里拒绝；本模组自己的破坏方块监听也挂在这个回调上，和 Forge 上探测事件一样会经过本模组的监听
     @Override
     public boolean probeBlockBreak(Level level, BlockPos pos, BlockState state,
                                    Player player) {
         return PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(level, player, pos, state, level.getBlockEntity(pos));
     }
 
-    /**
-     * 客户端照原版 {@code MultiPlayerGameMode} 换成流体方块，服务端照原版 {@code ServerPlayerGameMode} 移除。
-     * <p>
-     * 服务端移除成功就给这一格打上碎岩标记：调用方接着调原版 {@code playerDestroy}，那里放的经验由
-     * {@code popExperience} 的 mixin 按标记减半。Forge 上减半由 {@link #popChainBreakExperience} 做。
-     * </p>
-     */
+    // 服务端移除成功就给这一格打上碎岩标记：调用方接着调原版 playerDestroy，那里放的经验由 popExperience 的 mixin 按标记减半
     @Override
     public boolean destroyByPlayer(BlockState state, Level level, BlockPos pos,
                                    Player player, boolean willHarvest, FluidState fluid) {

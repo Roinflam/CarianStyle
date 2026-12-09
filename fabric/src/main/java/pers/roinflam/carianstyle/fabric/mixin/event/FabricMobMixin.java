@@ -10,10 +10,7 @@ import pers.roinflam.carianstyle.bus.CarianBus;
 import pers.roinflam.carianstyle.event.LivingChangeTargetEvent;
 import pers.roinflam.carianstyle.event.impl.LivingChangeTargetEventImpl;
 
-/**
- * 换目标（目标选择器那条路）：{@code Mob.setTarget} 第一行，取消 = 保持原目标，同 Forge 把整个方法包住的做法。
- * 用大脑记忆选目标的那条路在 {@code FabricStartAttackingMixin}。
- */
+// 取消 = 保持原目标，同 Forge 把整个方法包住的做法；大脑记忆选目标的那条路在 FabricStartAttackingMixin
 @Mixin(Mob.class)
 public abstract class FabricMobMixin {
 

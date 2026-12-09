@@ -8,10 +8,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import pers.roinflam.carianstyle.base.enchantment.EnchantmentBase;
 
-/**
- * 铁砧、{@code enchant_randomly} 问 {@code canEnchant} 时，本模组附魔改走 {@code canApplyAtEnchantingTable}，
- * 和 Forge 上 {@code canEnchant} 转调它的结果一致。原版这里也是读 {@code category}，理由同附魔台那个 mixin。
- */
+// 和 Forge 上 canEnchant 转调 canApplyAtEnchantingTable 的结果一致；原版这里也读 category，理由同 FabricEnchantmentHelperMixin
 @Mixin(Enchantment.class)
 public abstract class FabricEnchantmentMixin {
 

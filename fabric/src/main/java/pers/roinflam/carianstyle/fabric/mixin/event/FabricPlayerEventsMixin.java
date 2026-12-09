@@ -18,7 +18,6 @@ import pers.roinflam.carianstyle.event.impl.CriticalHitEventImpl;
 import pers.roinflam.carianstyle.event.impl.LivingDeathEventImpl;
 import pers.roinflam.carianstyle.event.impl.PlayerTickPreEventImpl;
 
-/** {@code Player} 上的逻辑事件：玩家 tick 前、死亡、暴击。 */
 @Mixin(Player.class)
 public abstract class FabricPlayerEventsMixin {
 

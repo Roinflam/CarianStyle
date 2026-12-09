@@ -11,10 +11,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 自带总线的语义：直接分发（Fabric 侧和模组自己发的事件走这条路）。
- * 前几项照总线小样的断言，后面是小样之外加的：五档、取消、同档排序值、去重、转发登记检查、运行期登记的先后、登记时的各种报错。
- */
 class CarianEventBusTest {
 
     static final List<String> LOG = new ArrayList<>();
@@ -23,8 +19,6 @@ class CarianEventBusTest {
     void clear() {
         LOG.clear();
     }
-
-    // ---------- 事件 ----------
 
     public abstract static class LivingLike extends Event {
     }
@@ -55,8 +49,6 @@ class CarianEventBusTest {
 
     public static final class OtherEvent extends Event {
     }
-
-    // ---------- 监听 ----------
 
     public static class ModListeners {
         static int lastId;
@@ -111,8 +103,6 @@ class CarianEventBusTest {
         }
     }
 
-    // ---------- 小样原有的断言 ----------
-
     @Test
     void directDispatchOrderAndValue() {
         CarianEventBus bus = new CarianEventBus();
@@ -163,8 +153,6 @@ class CarianEventBusTest {
                 "4-LOWEST\t000\t" + c + "#cleanup" + h + "\ttrue\t0"), bus.dump(SimpleHeal.class));
     }
 
-    // ---------- 加项：五档、取消、排序值 ----------
-
     public static class FivePriorities {
         @SubscribeEvent(priority = EventPriority.LOWEST)
         public static void a(OtherEvent e) {
@@ -198,7 +186,6 @@ class CarianEventBusTest {
         bus.register(FivePriorities.class);
         bus.post(new OtherEvent());
         assertEquals(List.of("HIGHEST", "HIGH", "NORMAL", "LOW", "LOWEST"), LOG);
-        // 分档分发：每档只跑自己那一档
         LOG.clear();
         OtherEvent ev = new OtherEvent();
         for (EventPriority p : new EventPriority[]{EventPriority.LOW, EventPriority.HIGHEST}) {
@@ -309,8 +296,6 @@ class CarianEventBusTest {
         assertEquals(List.of("A.plain", "runtime", "staticLate", "A.last"), LOG, "之后再登记的照登记序号往后排");
     }
 
-    // ---------- 加项：去重 ----------
-
     public static class Counter {
         static int n;
 
@@ -366,8 +351,6 @@ class CarianEventBusTest {
         assertEquals(List.of("x"), LOG);
     }
 
-    // ---------- 加项：转发登记 ----------
-
     @Test
     void listenerWithoutForwardFailsAtStartupCheck() {
         CarianEventBus bus = new CarianEventBus();
@@ -401,8 +384,6 @@ class CarianEventBusTest {
         CarianEventBus bus = new CarianEventBus();
         assertThrows(IllegalArgumentException.class, () -> bus.provide(String.class));
     }
-
-    // ---------- 加项：登记时的报错 ----------
 
     public static class InstanceOnly {
         @SubscribeEvent
@@ -448,12 +429,9 @@ class CarianEventBusTest {
         assertThrows(IllegalArgumentException.class, () -> bus.register(NotPublic.class));
         assertThrows(IllegalArgumentException.class, () -> bus.register(WrongParams.class));
         assertThrows(IllegalArgumentException.class, () -> bus.register(NotAnEvent.class));
-        // 失败的登记不算登记过：改正（这里换成正确的类）后照常
         bus.register(StaticOnly.class);
         assertEquals(1, bus.dump(OtherEvent.class).size());
     }
-
-    // ---------- 加项：异常、并发 ----------
 
     public static class Thrower {
         @SubscribeEvent
@@ -517,8 +495,6 @@ class CarianEventBusTest {
         assertSame(null, err.get());
         assertEquals((long) threads * perThread, hits.get(), "常驻监听每次都收到，一次不漏不重");
     }
-
-    // ---------- 父类型上的监听 ----------
 
     public static class ParentSubscriber {
         @SubscribeEvent

@@ -18,9 +18,7 @@ import static pers.roinflam.carianstyle.forge.forward.ForgeForwarding.forward;
 import static pers.roinflam.carianstyle.forge.forward.ForgeForwarding.forwardTick;
 import static pers.roinflam.carianstyle.forge.forward.ForgeForwarding.target;
 
-/**
- * 客户端 / 渲染类 Forge 事件的直通包装和转发登记。只在客户端装，专用服上这个类不加载，它引用的客户端类型也就不会被碰到。
- */
+// 只在客户端装，专用服上这个类不加载，它引用的客户端类型也就不会被碰到
 public final class ForgeClientForwards {
 
     private ForgeClientForwards() {
@@ -42,7 +40,6 @@ public final class ForgeClientForwards {
                 ClientPlayerNetworkEvent.LoggingOut.class, LoggingOut.class, LoggingOut::new);
     }
 
-    /** Forge 的阶段对象换成本模组的枚举值，没声明的阶段一律是 OTHER。 */
     static RenderLevelStageEvent.Stage mapStage(net.minecraftforge.client.event.RenderLevelStageEvent.Stage s) {
         if (s == net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
             return RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS;
@@ -169,7 +166,6 @@ public final class ForgeClientForwards {
     }
 
     static final class ClientTickPost extends ClientTickEvent.Post {
-        // 没有成员可读，不用持有 Forge 事件
         ClientTickPost(TickEvent.ClientTickEvent e) {
         }
     }

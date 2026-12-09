@@ -10,14 +10,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import pers.roinflam.carianstyle.fabric.FabricClientEvents;
 
-/**
- * 生物渲染后事件（第三人称自定义火焰用）。Fabric API 没有对应回调，自己注入。
- * <p>
- * Forge 在 {@code LivingEntityRenderer#render} 的最后一句发这个事件，原版方法只有一个 return，TAIL 就是同一位置。
- * 玩家经 {@code PlayerRenderer} 调父类也会到这里；玩家渲染前被取消时父类不会被调，这里也就不发，和 Forge 一样。
- * 方法按泛型擦除后的描述符写，避开参数是 {@code Entity} 的桥方法。
- * </p>
- */
+// Forge 在 LivingEntityRenderer#render 最后一句发，原版方法只有一个 return，TAIL 就是同一位置；玩家渲染前被取消时父类不调，这里也不发，同 Forge。
+// 方法按泛型擦除后的描述符写，避开参数是 Entity 的桥方法。
 @Mixin(LivingEntityRenderer.class)
 public abstract class MixinLivingEntityRendererPost {
 

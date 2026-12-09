@@ -11,10 +11,8 @@ import pers.roinflam.carianstyle.bus.CarianBus;
 import pers.roinflam.carianstyle.event.impl.PlayerLoggedInEventImpl;
 import pers.roinflam.carianstyle.event.impl.PlayerLoggedOutEventImpl;
 
-/**
- * 玩家登录 / 下线。1.20.1 的 Fabric API 没有 {@code JOIN} / {@code LEAVE}，{@code DISCONNECT} 又漏掉局域网主机关服那条路，
- * 所以自己注入，位置同 Forge：登录在 {@code placeNewPlayer} 最后（加入世界之后），下线在 {@code remove} 第一行（存盘之前）。
- */
+// 1.20.1 的 Fabric API 没有 JOIN / LEAVE，DISCONNECT 又漏掉局域网主机关服那条路，所以自己注入。
+// 位置同 Forge：登录在 placeNewPlayer 最后（加入世界之后），下线在 remove 第一行（存盘之前）。
 @Mixin(PlayerList.class)
 public abstract class FabricPlayerListMixin {
 

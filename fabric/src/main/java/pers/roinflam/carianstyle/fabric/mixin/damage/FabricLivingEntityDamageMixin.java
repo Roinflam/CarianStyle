@@ -16,10 +16,7 @@ import pers.roinflam.carianstyle.event.damage.LivingAttackEvent;
 import pers.roinflam.carianstyle.event.damage.LivingDamageEvent;
 import pers.roinflam.carianstyle.event.damage.LivingHurtEvent;
 
-/**
- * 非玩家生物的伤害三段（攻击、受伤、伤害），位置和 Forge 1.20.1 的三个伤害事件一一对应。玩家的在 {@link FabricPlayerDamageMixin}。
- * 原版没有伤害容器栈，嵌套 {@code hurt} 互不影响。
- */
+// 位置和 Forge 1.20.1 的三个伤害事件一一对应，玩家的在 FabricPlayerDamageMixin。原版没有伤害容器栈，嵌套 hurt 互不影响。
 @Mixin(LivingEntity.class)
 public abstract class FabricLivingEntityDamageMixin {
 

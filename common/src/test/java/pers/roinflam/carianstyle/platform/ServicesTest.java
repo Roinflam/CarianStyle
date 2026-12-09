@@ -11,13 +11,8 @@ import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/**
- * {@link Services#load}：用接口自己的类加载器找实现，正好一个才给；在别的线程（上下文类加载器不同）上照样找得到。
- * <p>
- * 接口、实现、{@code META-INF/services} 都放在临时目录里、由单独的类加载器加载，
- * 模拟「接口和实现由模组的类加载器加载、测试线程的上下文类加载器看不见它们」。
- * </p>
- */
+// 接口、实现和 META-INF/services 都放在临时目录、由单独的类加载器加载，
+// 模拟接口和实现由模组的类加载器加载、测试线程的上下文类加载器看不见它们。
 class ServicesTest {
 
     private static URLClassLoader fixtureLoader(Path root, String services) throws Exception {

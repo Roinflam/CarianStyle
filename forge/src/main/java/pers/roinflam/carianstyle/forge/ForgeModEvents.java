@@ -17,19 +17,13 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * Forge 模组总线上的平台接线：把 Forge 自己的生命周期事件转给 common 的入口方法，网络通道也在这里照表登记。
- */
 public final class ForgeModEvents {
 
     private ForgeModEvents() {
     }
 
-    /**
-     * 照 {@link CarianNetwork#PACKETS} 建两个通道并逐条登记，只许服务端发往客户端。
-     * 通道按表里第一次出现的先后建（先主通道），通道内编号从 0 按表里的先后排，和以前两个通道类各自登记时一模一样；
-     * 两端都要调，客户端登记了解码和处理器才收得到包。
-     */
+    // 通道按表里第一次出现的先后建（先主通道），通道内编号从 0 按表里的先后排，和旧版编号一致，调顺序会和旧客户端对不上；
+    // 两端都要调，客户端不登记解码和处理器就收不到包。
     public static void registerNetwork() {
         Map<CarianNetwork.Channel, SimpleChannel> channels = new LinkedHashMap<>();
         Map<CarianNetwork.Channel, Integer> nextIndex = new HashMap<>();
@@ -67,7 +61,6 @@ public final class ForgeModEvents {
         );
     }
 
-    /** 配置加载 / 重载回调，要在登记配置之前挂上。 */
     public static void register(@Nonnull IEventBus modEventBus) {
         modEventBus.addListener(ForgeModEvents::onConfigLoading);
         modEventBus.addListener(ForgeModEvents::onConfigReloading);

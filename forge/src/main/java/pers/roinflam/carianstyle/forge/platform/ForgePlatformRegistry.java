@@ -13,10 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Supplier;
 
-/**
- * 每个注册表第一次用到时建一个 {@link DeferredRegister}，返回它给的 {@code RegistryObject}。
- * 主类在全部内容声明完后调 {@link #attach}；挂上之后再声明会抛异常，免得晚声明的内容静默进不了注册表。
- */
+// attach 之后再声明会抛异常，免得晚声明的内容静默进不了注册表
 public final class ForgePlatformRegistry implements PlatformRegistry {
 
     private final Map<ResourceKey<?>, DeferredRegister<?>> registers = new LinkedHashMap<>();

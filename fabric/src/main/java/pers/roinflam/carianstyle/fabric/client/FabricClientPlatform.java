@@ -30,9 +30,6 @@ import pers.roinflam.carianstyle.platform.ClientPlatform;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * {@link ClientPlatform} 的 Fabric 实现，四个登记类方法都当场登记。
- */
 public final class FabricClientPlatform implements ClientPlatform {
 
     @Override

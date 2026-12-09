@@ -23,16 +23,8 @@ import pers.roinflam.carianstyle.event.client.impl.RenderLevelStageEventImpl;
 import pers.roinflam.carianstyle.event.client.impl.RenderLivingPostEventImpl;
 import pers.roinflam.carianstyle.event.client.impl.RenderPlayerPreEventImpl;
 
-/**
- * 客户端 / 渲染相关的 Fabric API 回调和 {@code carianstyle.fabric.client.mixins.json} 里的 mixin 都经这里发到自带总线。
- * 只由客户端入口调用；mixin 只取参数、调这里的静态方法。
- * <p>
- * 世界渲染阶段：{@code AFTER_CUTOUT_BLOCKS} 接 {@link WorldRenderEvents#BEFORE_ENTITIES}，{@code AFTER_ENTITIES} 接
- * {@link WorldRenderEvents#AFTER_ENTITIES}，{@code OTHER} 接 {@link WorldRenderEvents#START}（每帧一次，给火焰窗口兜底关窗）。
- * {@code AFTER_TRANSLUCENT_BLOCKS} 不用 {@link WorldRenderEvents#AFTER_TRANSLUCENT}（在粒子之后，和 Forge 不是一个位置），
- * 改在半透明地形层里清渲染状态之前发，和 Forge 同一句，见 {@code MixinLevelRendererStages}。
- * </p>
- */
+// AFTER_TRANSLUCENT_BLOCKS 不用 WorldRenderEvents.AFTER_TRANSLUCENT：那里在粒子之后，和 Forge 不是一个位置，
+// 改在半透明地形层里清渲染状态之前发，见 MixinLevelRendererStages。OTHER 接 START，每帧一次，给火焰窗口兜底关窗。
 public final class FabricClientEvents {
 
     // 下面几个只在渲染线程读写
@@ -94,10 +86,8 @@ public final class FabricClientEvents {
         }
     }
 
-    /**
-     * 层内主发出点。被包住的那次半透明层调用里只发第一次：方法体被别的模组改写后可能匹配到好几处，
-     * 每处都发会让特效批次同一帧开收好几遍。不经包装的直接调用每次照发，同 Forge。
-     */
+    // 被包住的那次半透明层调用里只发第一次：方法体被别的模组改写后可能匹配到好几处，
+    // 每处都发会让特效批次同一帧开收好几遍。不经包装的直接调用每次照发，同 Forge。
     public static void onTranslucentLayerDrawn(PoseStack poseStack) {
         if (inWrappedTranslucentLayer) {
             if (translucentStageFired) {
@@ -114,7 +104,7 @@ public final class FabricClientEvents {
         translucentStageFired = false;
     }
 
-    /** 半透明层画完返回后，层内主发出点没发就补发一次（渲染状态已清，画面可能和主发出点略有不同）。 */
+    // 层内主发出点没发就在这里补发，这时渲染状态已清，画面可能和主发出点略有不同
     public static void endTranslucentLayer(PoseStack poseStack) {
         inWrappedTranslucentLayer = false;
         if (!translucentStageFired) {
@@ -138,7 +128,6 @@ public final class FabricClientEvents {
                 + "（LevelRenderer 里的注入点可能被别的渲染模组改掉了），模组的范围特效在本次游戏中可能不显示。");
     }
 
-    /** 返回 true 表示被取消，这个玩家这帧整个不画。 */
     public static boolean renderPlayerPre(Player player) {
         if (!CarianBus.hasListeners(RenderPlayerPreEventImpl.class)) {
             return false;
@@ -153,7 +142,6 @@ public final class FabricClientEvents {
         }
     }
 
-    /** 返回 false 表示被取消，这只手连同手上的物品这帧不画。 */
     public static boolean renderHand(float partialTick, PoseStack poseStack, MultiBufferSource bufferSource) {
         if (!CarianBus.hasListeners(RenderHandEventImpl.class)) {
             return true;

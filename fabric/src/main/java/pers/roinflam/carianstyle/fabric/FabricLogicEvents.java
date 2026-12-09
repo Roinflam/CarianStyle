@@ -38,10 +38,7 @@ import pers.roinflam.carianstyle.event.impl.ServerTickPreEventImpl;
 import java.util.Arrays;
 import java.util.List;
 
-/**
- * 逻辑事件（含伤害三段）在 Fabric 上的发出：7 个位置和语义都和 Forge 对得上的 Fabric API 回调接在这里，
- * 其余写成 mixin，注在 Forge 打补丁的同一处（{@code mixin/event}、{@code mixin/damage}）。
- */
+// 位置和语义都和 Forge 对得上的 Fabric API 回调接在这里，其余写成 mixin，注在 Forge 打补丁的同一处
 public final class FabricLogicEvents {
 
     // 排在默认阶段之后，领地保护这类模组先取消的话就轮不到这里
@@ -53,7 +50,7 @@ public final class FabricLogicEvents {
     private FabricLogicEvents() {
     }
 
-    /** 这里和逻辑类 mixin 发的全部事件类，平台入口在加载完成前交给 {@link CarianBus#provide}。 */
+    // 逻辑类 mixin 发的事件也要列进来，漏了的话监听它的会在启动检查时报没人转发
     public static List<Class<?>> forwardedEvents() {
         return Arrays.asList(
                 LivingAttackEvent.class, LivingHurtEvent.class, LivingDamageEvent.class,
@@ -93,7 +90,7 @@ public final class FabricLogicEvents {
         installSelfTest();
     }
 
-    /** 开发运行带 {@code -Dcarianstyle.selftest=logic} 时挂上自测。主代码编译期看不到 selftest 源码集，只能反射。 */
+    // 主代码编译期看不到 selftest 源码集，只能反射
     private static void installSelfTest() {
         String groups = System.getProperty("carianstyle.selftest");
         if (groups == null || !Arrays.asList(groups.split(",")).contains("logic")) {

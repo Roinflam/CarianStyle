@@ -12,7 +12,6 @@ import pers.roinflam.carianstyle.event.LivingDeathEvent;
 import pers.roinflam.carianstyle.event.impl.LivingDeathEventImpl;
 import pers.roinflam.carianstyle.event.impl.PlayerChangedDimensionEventImpl;
 
-/** {@code ServerPlayer} 上的逻辑事件：死亡、切维度。 */
 @Mixin(ServerPlayer.class)
 public abstract class FabricServerPlayerEventsMixin {
 
