@@ -11,6 +11,7 @@ import net.minecraft.world.item.PickaxeItem;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import pers.roinflam.carianstyle.event.BlockEvent;
 import pers.roinflam.carianstyle.bus.EventPriority;
@@ -386,7 +387,8 @@ public class EnchantmentRockBlaster extends EnchantmentBase {
                 }
 
                 if (!player.getAbilities().instabuild) {
-                    // 生存模式破坏方块
+                    // 方块实体要在拆之前取，拆完就没了，背包、存储器这类靠它带内容物的会掉出空的
+                    BlockEntity blockEntity = world.getBlockEntity(pos);
                     block.playerWillDestroy(world, pos, blockState, player);
 
                     // willHarvest 参数：抑制掉落时传 false，阻止方块保留状态给后续掉落逻辑
@@ -396,7 +398,7 @@ public class EnchantmentRockBlaster extends EnchantmentBase {
                         if (!suppressDrop) {
                             // 非废石方块：正常产生掉落物，经验减半以避免范围挖掘获得过多经验
                             // 1.21.1 的 playerDestroy 连经验一起放（按镐子上的附魔算），减半在 onBlockDrops 里做
-                            block.playerDestroy(world, player, pos, blockState, world.getBlockEntity(pos), pick);
+                            block.playerDestroy(world, player, pos, blockState, blockEntity, pick);
                         }
                         // 废石方块：跳过 playerDestroy 和 popExperience，方块直接消失，不产生掉落物和经验
 
