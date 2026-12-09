@@ -17,6 +17,7 @@ import net.minecraft.world.World;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockStone;
 import net.minecraft.block.state.IBlockState;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.BlockEvent;
 import net.minecraftforge.fml.common.eventhandler.EventPriority;
@@ -385,6 +386,8 @@ public class EnchantmentRockBlaster extends EnchantmentBase {
 
                 if (!player.capabilities.isCreativeMode) {
                     // 生存模式破坏方块（1.12.2 版：顺序照 PlayerInteractionManager.tryHarvestBlock）
+                    // 方块实体要在拆之前取，拆完就没了，背包、存储器这类靠它带内容物的会掉出空的
+                    TileEntity tileEntity = world.getTileEntity(pos);
                     block.onBlockHarvested(world, pos, blockState, player);
 
                     // willHarvest 参数：抑制掉落时传 false，阻止方块保留状态给后续掉落逻辑
@@ -395,7 +398,7 @@ public class EnchantmentRockBlaster extends EnchantmentBase {
 
                         if (!suppressDrop) {
                             // 非废石方块：正常产生掉落物，经验减半以避免范围挖掘获得过多经验
-                            block.harvestBlock(world, player, pos, blockState, world.getTileEntity(pos), tool);
+                            block.harvestBlock(world, player, pos, blockState, tileEntity, tool);
                             block.dropXpOnBlockBreak(world, pos,
                                     block.getExpDrop(blockState, world, pos, fortuneLevel) / 2);
                         }
