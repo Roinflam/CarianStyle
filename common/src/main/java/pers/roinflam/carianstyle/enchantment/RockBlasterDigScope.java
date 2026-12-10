@@ -83,19 +83,23 @@ public final class RockBlasterDigScope {
         if (found.isEmpty() || server == null || !server.isSameThread()) {
             return found;
         }
-        int tick = server.getTickCount();
-        if (tick != usedTick) {
-            used.clear();
-            usedTick = tick;
-        }
         int cap = perTickCap(maxRange);
-        int[] count = used.computeIfAbsent(player.getUUID(), id -> new int[1]);
-        int left = cap - count[0];
-        if (found.size() <= left) {
-            count[0] += found.size();
-            return found;
+        int left;
+        // 世界并行时组线程上 isSameThread 也为真，几个维度会同时进来
+        synchronized (used) {
+            int tick = server.getTickCount();
+            if (tick != usedTick) {
+                used.clear();
+                usedTick = tick;
+            }
+            int[] count = used.computeIfAbsent(player.getUUID(), id -> new int[1]);
+            left = cap - count[0];
+            if (found.size() <= left) {
+                count[0] += found.size();
+                return found;
+            }
+            count[0] = cap;
         }
-        count[0] = cap;
         return left <= 0 ? new ArrayList<>() : new ArrayList<>(found.subList(0, left));
     }
 

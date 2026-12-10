@@ -19,6 +19,8 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.BiFunction;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 import pers.roinflam.carianstyle.event.ServerTickEvent;
@@ -33,8 +35,9 @@ public class DamageOverTimeManager {
     // 只在服务端主线程 ServerTick START 里遍历修改，不用并发容器
     private static final List<DoTEntry> ACTIVE_DOTS = new ArrayList<>(256);
 
-    // 遍历中处决会发死亡事件，里面的附魔可能又调 apply；先放这里，遍历完再并进去，免得 ConcurrentModificationException
-    private static final List<DoTEntry> PENDING = new ArrayList<>(64);
+    // 新条目一律先进这里，ServerTick 里再并进 ACTIVE_DOTS：伤害监听可能同时跑在几个维度线程上，
+    // 遍历中处决发的死亡事件里也可能又调 apply
+    private static final Queue<DoTEntry> PENDING = new ConcurrentLinkedQueue<>();
 
     private static boolean iterating = false;
 
@@ -110,8 +113,7 @@ public class DamageOverTimeManager {
         }
         // 待添加队列里的条目同样算数：它们是本 tick 刚注册的，
         // 漏掉会让 HUD 在受击后的第一次轮询少显示一截
-        for (int i = 0; i < PENDING.size(); i++) {
-            DoTEntry dot = PENDING.get(i);
+        for (DoTEntry dot : PENDING) {
             if (dot.targetId == targetId && tag.equals(dot.tag)) {
                 total += dot.remainingDamage();
             }
@@ -139,10 +141,13 @@ public class DamageOverTimeManager {
     }
 
     private static void addEntry(@Nonnull DoTEntry entry) {
-        if (iterating) {
-            PENDING.add(entry);
-        } else {
-            ACTIVE_DOTS.add(entry);
+        PENDING.add(entry);
+    }
+
+    private static void drainPending() {
+        DoTEntry dot;
+        while ((dot = PENDING.poll()) != null) {
+            ACTIVE_DOTS.add(dot);
         }
     }
 
@@ -153,10 +158,7 @@ public class DamageOverTimeManager {
             return;
         }
 
-        if (!PENDING.isEmpty()) {
-            ACTIVE_DOTS.addAll(PENDING);
-            PENDING.clear();
-        }
+        drainPending();
 
         iterating = true;
         try {
@@ -175,10 +177,7 @@ public class DamageOverTimeManager {
             }
         }
 
-        if (!PENDING.isEmpty()) {
-            ACTIVE_DOTS.addAll(PENDING);
-            PENDING.clear();
-        }
+        drainPending();
     }
 
     // 出异常也要清空，否则下一 tick 会拿过期的虚拟血量接着算
