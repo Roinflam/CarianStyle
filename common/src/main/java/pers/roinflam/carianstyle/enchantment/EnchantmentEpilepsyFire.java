@@ -111,9 +111,9 @@ public class EnchantmentEpilepsyFire extends EnchantmentBase {
         ClientSyncEffectHelper.onAttributeApplied(attacker, DynamicAttributes.EPILEPSY_FIRE_BURNING);
 
         float attackerDmgPerTick = attacker.getMaxHealth() * (float) SELF_DAMAGE_RATIO.get() / DAMAGE_TICKS.getInt();
-        DamageOverTimeManager.applySelfLinear(
-                attacker, attackerDmgPerTick, DAMAGE_TICKS.getInt(), DOT_DELAY.getInt(),
-                NewDamageSource.epilepsyFire(attacker.level())
+        DamageOverTimeManager.applyBurning(
+                VALUE_ID, attacker, attacker, attackerDmgPerTick, DAMAGE_TICKS.getInt(), DOT_DELAY.getInt(),
+                NewDamageSource.epilepsyFire(attacker.level()), null
         );
 
         DynamicAttributeManager.apply(victim,
@@ -122,9 +122,9 @@ public class EnchantmentEpilepsyFire extends EnchantmentBase {
 
         float victimDmgPerTick = attacker.getMaxHealth() * (float) SELF_DAMAGE_RATIO.get()
                 * effectiveLevel * (float) VICTIM_DAMAGE_PER_LEVEL.get() / DAMAGE_TICKS.getInt();
-        DamageOverTimeManager.applyLinear(
-                victim, victimDmgPerTick, DAMAGE_TICKS.getInt(), DOT_DELAY.getInt(),
-                NewDamageSource.epilepsyFire(victim.level()), true
+        DamageOverTimeManager.applyBurning(
+                VALUE_ID, attacker, victim, victimDmgPerTick, DAMAGE_TICKS.getInt(), DOT_DELAY.getInt(),
+                NewDamageSource.epilepsyFire(victim.level()), null
         );
     }
 

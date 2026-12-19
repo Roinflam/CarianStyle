@@ -65,6 +65,8 @@ public final class ConfigLoader {
         public final ForgeConfigSpec.IntValue incisionMaxLevel;
         public final ForgeConfigSpec.IntValue incisionLethalRetryInterval;
 
+        public final ForgeConfigSpec.BooleanValue refreshBurning;
+
         public Common(ForgeConfigSpec.Builder builder) {
 
             builder.comment("═══════════════════════════════════════════════════════════════")
@@ -414,6 +416,21 @@ public final class ConfigLoader {
                     .defineInRange("lethalRetryInterval", 10, 1, 200);
 
             builder.pop();
+
+            builder.push("burning");
+
+            refreshBurning = builder
+                    .comment("Burning from Destined Death, Blade of Death, Black Flame Blade, Unendurable Frenzy and Frenzied Burst.")
+                    .comment("命定之死、死亡刀刃、黑焰刀刃、难耐癫火、划空癫火造成的燃烧。")
+                    .comment("false: every hit adds another burn and all of them deal damage at the same time.")
+                    .comment("false：每次命中各自附加一份燃烧，多份同时造成伤害。")
+                    .comment("true: a new hit replaces the previous burn and restarts its duration. Counted separately per attacker and per enchantment.")
+                    .comment("true：再次命中时以新的燃烧替换原有燃烧，并重新计时。不同攻击者、不同附魔分别计算。")
+                    .comment("Default: false")
+                    .comment("默认值：false")
+                    .define("refreshInsteadOfStack", false);
+
+            builder.pop();
         }
     }
 
@@ -468,6 +485,8 @@ public final class ConfigLoader {
     public static int incisionMaxLevel = 0;
     public static int incisionLethalRetryInterval = 10;
 
+    public static boolean refreshBurning = false;
+
     // level 是 amplifier + 1；cap 为 0 表示不限
     public static int capEffectLevel(int level, int cap) {
         return cap > 0 ? Math.min(level, cap) : level;
@@ -510,6 +529,8 @@ public final class ConfigLoader {
         erdtreeProtectionMaxLevel = COMMON.erdtreeProtectionMaxLevel.get();
         incisionMaxLevel = COMMON.incisionMaxLevel.get();
         incisionLethalRetryInterval = COMMON.incisionLethalRetryInterval.get();
+
+        refreshBurning = COMMON.refreshBurning.get();
 
         // 静态字段全部换完再递增版本号：isDisabled() 读到新版本号时一定能看到新的 uninstallEnchantment
         BAKE_GENERATION.incrementAndGet();

@@ -10,6 +10,7 @@ import pers.roinflam.carianstyle.event.LivingDeathEvent;
 import pers.roinflam.carianstyle.mixin.accessor.DamageSourceInvoker;
 import pers.roinflam.carianstyle.bus.EventPriority;
 import pers.roinflam.carianstyle.bus.SubscribeEvent;
+import pers.roinflam.carianstyle.config.ConfigLoader;
 import pers.roinflam.carianstyle.enchantment.recollect.EnchantmentTimeReversal;
 import pers.roinflam.carianstyle.utils.util.DamageSourceUtil;
 import pers.roinflam.carianstyle.utils.util.EntityLivingUtil;
@@ -100,6 +101,18 @@ public class DamageOverTimeManager {
         addEntry(entry);
     }
 
+    // 命中附加的燃烧走这里，[burning] refreshInsteadOfStack 打开后同一个人用同一附魔烧同一目标只留最新一份。
+    // owner 单独传：癫火的伤害源不带攻击者。反噬自己的那份 owner 和 target 是同一个。
+    public static void applyBurning(@Nonnull String burningId, @Nonnull LivingEntity owner, @Nonnull LivingEntity target,
+                                    float damagePerTick, int durationTicks, int initialDelay,
+                                    @Nonnull DamageSource source,
+                                    @Nullable BiFunction<Float, Integer, Float> scalingFunction) {
+        DoTEntry entry = new DoTEntry(target, damagePerTick, durationTicks, initialDelay, source, true, scalingFunction, null, owner == target);
+        entry.burningId = burningId;
+        entry.ownerId = owner.getId();
+        addEntry(entry);
+    }
+
     // 初始延迟期内的条目也算：伤害虽然还没开始扣，HUD 要在延迟期就显示出来，不然数字会凭空跳出来。
     // 只在服务端主线程调；用下标遍历，onServerTick 遍历期间被调到也不会抛 ConcurrentModificationException。
     public static float getRemainingDamage(@Nonnull LivingEntity target, @Nonnull String tag) {
@@ -147,8 +160,31 @@ public class DamageOverTimeManager {
     private static void drainPending() {
         DoTEntry dot;
         while ((dot = PENDING.poll()) != null) {
-            ACTIVE_DOTS.add(dot);
+            if (!ConfigLoader.refreshBurning || !replaceBurning(dot)) {
+                ACTIVE_DOTS.add(dot);
+            }
         }
+    }
+
+    private static boolean replaceBurning(@Nonnull DoTEntry dot) {
+        if (dot.burningId == null) {
+            return false;
+        }
+        for (int i = 0; i < ACTIVE_DOTS.size(); i++) {
+            DoTEntry old = ACTIVE_DOTS.get(i);
+            if (old.target != dot.target || old.ownerId != dot.ownerId || !dot.burningId.equals(old.burningId)) {
+                continue;
+            }
+            // 还没跳过说明是同一刻挂上的：一下攻击常带出好几段小额追加伤害，别让小的顶掉大的
+            if (!old.ticked && old.baseDamagePerTick >= dot.baseDamagePerTick) {
+                return true;
+            }
+            // 延迟不重新等，不然出手间隔比延迟短时一直扣不到血
+            dot.remainingDelay = Math.min(dot.remainingDelay, old.remainingDelay);
+            ACTIVE_DOTS.set(i, dot);
+            return true;
+        }
+        return false;
     }
 
     @SubscribeEvent
@@ -255,6 +291,11 @@ public class DamageOverTimeManager {
         final String tag;
         final boolean selfInflicted;
 
+        @Nullable
+        String burningId;
+        int ownerId;
+        boolean ticked;
+
         int remainingDelay;
         int remainingTicks;
         int elapsedDamageTicks;
@@ -284,6 +325,8 @@ public class DamageOverTimeManager {
         }
 
         boolean tick() {
+            ticked = true;
+
             // 本次遍历里已经合并扣过血的玩家，血量以虚拟血量为准
             boolean merged = MERGED_HEALTH.containsKey(target);
             float health = merged ? MERGED_HEALTH.getFloat(target) : target.getHealth();

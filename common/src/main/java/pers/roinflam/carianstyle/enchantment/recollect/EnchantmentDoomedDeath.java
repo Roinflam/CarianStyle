@@ -111,13 +111,12 @@ public class EnchantmentDoomedDeath extends EnchantmentBase {
 
         // elapsed 从 1 数到 duration，平均正好是 (duration + 1) / 2，所以总量恰好是 base × duration
         float halfSpan = (duration + 1) / 2.0F;
-        DamageOverTimeManager.applyScaling(
-                victim,
+        DamageOverTimeManager.applyBurning(
+                VALUE_ID, attacker, victim,
                 baseDamagePerTick,
                 duration,
                 DOT_DELAY.getInt(),
                 ctx.getDamageSource(),
-                true,
                 (base, elapsed) -> base * 0.3f + base * elapsed / halfSpan * 0.7f
         );
     }

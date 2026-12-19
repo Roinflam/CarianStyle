@@ -108,13 +108,13 @@ public class EnchantmentDeathBlade extends EnchantmentBase {
             DynamicAttributeManager.apply(ctx.getVictim(), doom);
         }
 
-        DamageOverTimeManager.applyLinear(
-                ctx.getVictim(),
+        DamageOverTimeManager.applyBurning(
+                VALUE_ID, ctx.getHolder(), ctx.getVictim(),
                 damagePerTick,
                 DOT_DURATION.getInt(),
                 DOT_DELAY.getInt(),
                 damageSource,
-                true
+                null
         );
     }
 
