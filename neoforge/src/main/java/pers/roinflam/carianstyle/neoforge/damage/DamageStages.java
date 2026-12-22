@@ -22,7 +22,7 @@ import java.util.Stack;
  * 受伤阶段在护甲之前、改的伤害会被护甲减；伤害阶段在扣完吸收之后、改的是扣血量。
  * NeoForge 21.1 没有一一对应的事件：{@code LivingIncomingDamageEvent} 晚于无敌 / 已死 / 抗火检查、
  * 早于盾和无敌帧；{@code LivingDamageEvent.Pre} 晚于护甲、在吸收之前、不能取消。逐处改写等于每个附魔重新论证时序。
- * 三个挂点在 1.21.1 的代码里都还在（{@code hurt} 开头、{@code actuallyHurt} 开头、扣完吸收之后），
+ * 三个挂点在 1.21.1 的代码里都还在（{@code hurt} 开头、{@code actuallyHurt} 算护甲之前、扣完吸收之后），
  * 所以用 mixin 原位发出，监听代码只改 import。
  * </p>
  *
@@ -74,11 +74,11 @@ public final class DamageStages {
     }
 
     /**
-     * 受伤阶段：{@code actuallyHurt} 开头（无敌帧已经写过），对应 1.20.1 {@code actuallyHurt} 里的 {@code onLivingHurt}。
+     * 受伤阶段：{@code actuallyHurt} 无敌判断之后、算护甲之前（无敌帧已经写过），对应 1.20.1 {@code actuallyHurt} 里的 {@code onLivingHurt}。
      * <p>
      * 被取消或结果 ≤ 0 时把容器里的伤害设成 0 并返回 true，调用方跳过整个 {@code actuallyHurt}（1.20.1 是直接 {@code return}）；
      * 否则把结果写回容器，护甲、吸收照常按新值算。
-     * {@code isInvulnerableTo} 为真时不发（1.20.1 的事件也在这个判断里面），容器栈是空的时候也不发
+     * 容器栈是空的时候不发
      * （别的模组绕过 {@code hurt} 直接调 {@code actuallyHurt}，原版自己下一行也会出错，别让崩溃栈指到这里）。
      * </p>
      *
@@ -86,7 +86,7 @@ public final class DamageStages {
      */
     public static boolean hurt(@Nonnull LivingEntity entity, @Nonnull DamageSource source,
                                @Nonnull Stack<DamageContainer> containers) {
-        if (containers.isEmpty() || entity.isInvulnerableTo(source)) {
+        if (containers.isEmpty()) {
             return false;
         }
         DamageContainer container = containers.peek();

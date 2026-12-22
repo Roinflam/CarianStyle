@@ -23,8 +23,8 @@ import java.util.Stack;
  *       {@code onLivingAttack} 就在这里；玩家的攻击阶段在 {@code Player.hurt} 开头发，这里跳过玩家
  *       （Forge 1.20.1 的 {@code onLivingAttack} 对玩家同样跳过，玩家走 {@code onPlayerAttack}）。
  *       取消时返回 false，不压伤害容器、不写无敌时间。</li>
- *   <li><b>受伤阶段</b>：{@code actuallyHurt} 开头（1739 行）。无敌帧已经写过、盾已经挡过，护甲还没算，
- *       和 1.20.1 {@code actuallyHurt} 开头的 {@code onLivingHurt} 同位置。取消或结果 ≤ 0 时整段跳过（1.20.1 是 {@code return}）。</li>
+ *   <li><b>受伤阶段</b>：{@code actuallyHurt} 里无敌判断之后、第一次取容器（1741 行）。无敌帧已经写过、盾已经挡过，护甲还没算，
+ *       和 1.20.1 的 {@code onLivingHurt} 同位置。别挪到方法开头：Unbound 会在无敌判断那里把容器的数写回 {@code amount} 参数，之前改的全被盖掉。取消或结果 ≤ 0 时整段跳过（1.20.1 是 {@code return}）。</li>
  *   <li><b>伤害阶段</b>：{@code actuallyHurt} 里 {@code setAbsorptionAmount} 调用之后（1746 行）。
  *       不挂在 NeoForge 的 {@code ABSORPTION} 减免函数里：那时吸收值还没扣，按剩余吸收算的附魔（圣律）会看到扣之前的状态，
  *       监听者改的吸收值还会被下一行再扣一次。挂在之后，和 1.20.1「扣完吸收再发事件、事件只改扣血量」一致；
@@ -56,7 +56,9 @@ public abstract class MixinLivingEntityDamageStages {
         }
     }
 
-    @Inject(method = "actuallyHurt", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "actuallyHurt",
+            at = @At(value = "INVOKE", target = "Ljava/util/Stack;peek()Ljava/lang/Object;", ordinal = 0),
+            cancellable = true)
     private void carianstyle$hurtStage(DamageSource source, float amount, CallbackInfo ci) {
         if (DamageStages.hurt((LivingEntity) (Object) this, source, this.damageContainers)) {
             ci.cancel();

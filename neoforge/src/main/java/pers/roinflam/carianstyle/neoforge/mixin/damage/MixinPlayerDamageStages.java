@@ -21,7 +21,7 @@ import pers.roinflam.carianstyle.neoforge.damage.DamageStages;
  *   <li><b>攻击阶段</b>：{@code Player.hurt} 开头（889 行），在无敌 / 创造 / 已死判断和按难度缩放伤害之前，
  *       和 1.20.1 Forge 在 {@code Player.hurt} 第一行发 {@code onPlayerAttack} 同位置。
  *       {@code ServerPlayer.hurt} 的出生保护、PVP 检查在调 super 之前，1.20.1 也是这样。</li>
- *   <li><b>受伤阶段</b>：{@code Player.actuallyHurt} 开头（989 行）。</li>
+ *   <li><b>受伤阶段</b>：{@code Player.actuallyHurt} 里无敌判断之后、第一次取容器（991 行）。</li>
  *   <li><b>伤害阶段</b>：{@code Player.actuallyHurt} 里 {@code setAbsorptionAmount} 之后（996 行）。
  *       这里调用的所有者是 {@code Player}（字节码里是 {@code Player.setAbsorptionAmount}），目标描述符照写。</li>
  * </ul>
@@ -45,7 +45,9 @@ public abstract class MixinPlayerDamageStages extends LivingEntity {
         }
     }
 
-    @Inject(method = "actuallyHurt", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "actuallyHurt",
+            at = @At(value = "INVOKE", target = "Ljava/util/Stack;peek()Ljava/lang/Object;", ordinal = 0),
+            cancellable = true)
     private void carianstyle$hurtStage(DamageSource source, float amount, CallbackInfo ci) {
         if (DamageStages.hurt(this, source, this.damageContainers)) {
             ci.cancel();
