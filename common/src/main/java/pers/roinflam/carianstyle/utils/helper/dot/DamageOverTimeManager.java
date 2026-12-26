@@ -166,25 +166,44 @@ public class DamageOverTimeManager {
         }
     }
 
+    private static boolean sameBurning(DoTEntry incoming, DoTEntry old) {
+        return old.target == incoming.target && old.ownerId == incoming.ownerId && incoming.burningId.equals(old.burningId);
+    }
+
     private static boolean replaceBurning(@Nonnull DoTEntry dot) {
         if (dot.burningId == null) {
             return false;
         }
+        int first = -1;
+        boolean duplicates = false;
+        int delay = dot.remainingDelay;
+        DoTEntry strongest = dot;
         for (int i = 0; i < ACTIVE_DOTS.size(); i++) {
             DoTEntry old = ACTIVE_DOTS.get(i);
-            if (old.target != dot.target || old.ownerId != dot.ownerId || !dot.burningId.equals(old.burningId)) {
+            if (!sameBurning(dot, old)) {
                 continue;
             }
-            // 还没跳过说明是同一刻挂上的：一下攻击常带出好几段小额追加伤害，别让小的顶掉大的
-            if (!old.ticked && old.baseDamagePerTick >= dot.baseDamagePerTick) {
-                return true;
+            if (first < 0) {
+                first = i;
+            } else {
+                duplicates = true;
             }
-            // 延迟不重新等，不然出手间隔比延迟短时一直扣不到血
-            dot.remainingDelay = Math.min(dot.remainingDelay, old.remainingDelay);
-            ACTIVE_DOTS.set(i, dot);
-            return true;
+            // 高频命中不能把首次扣血一直往后推。同一刻的多段伤害只取最大值。
+            delay = Math.min(delay, old.remainingDelay);
+            if (!old.ticked && old.baseDamagePerTick >= strongest.baseDamagePerTick) {
+                strongest = old;
+            }
         }
-        return false;
+        if (first < 0) {
+            return false;
+        }
+        // 热加载前按叠加规则留下的多份燃烧，在下一次命中时一起替换。
+        if (duplicates) {
+            ACTIVE_DOTS.subList(first + 1, ACTIVE_DOTS.size()).removeIf(old -> sameBurning(dot, old));
+        }
+        strongest.remainingDelay = delay;
+        ACTIVE_DOTS.set(first, strongest);
+        return true;
     }
 
     @SubscribeEvent

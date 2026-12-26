@@ -398,7 +398,7 @@ public final class ConfigLoader {
                     .defineInRange("erdtreeProtectionMaxLevel", 0, 0, 255);
 
             incisionMaxLevel = builder
-                    .comment("Incision: attack damage, attack speed and the armor penalty scale with level.")
+                    .comment("Seppuku: attack damage, attack speed and the armor penalty scale with level.")
                     .comment("切腹：攻击力、攻击速度加成和护甲、韧性削减随等级成倍放大。")
                     .comment("Default: 0")
                     .comment("默认值：0")
@@ -409,7 +409,7 @@ public final class ConfigLoader {
             builder.push("incision");
 
             incisionLethalRetryInterval = builder
-                    .comment("Incision: when its health drain reaches zero and the target survives the lethal hit, wait this many ticks before the next lethal hit. 1 = every tick.")
+                    .comment("Seppuku: when its health drain reaches zero and the target survives the lethal hit, wait this many ticks before the next lethal hit. 1 = every tick.")
                     .comment("切腹：生命流尽时的致命一击未能致死的，间隔多少刻再结算下一次。填 1 为每刻结算。")
                     .comment("Default: 10")
                     .comment("默认值：10")
