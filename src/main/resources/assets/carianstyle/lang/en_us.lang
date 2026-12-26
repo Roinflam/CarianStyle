@@ -301,6 +301,24 @@ config.carianstyle.allowMobTriggerDeathEnchantments=Allow Mobs to Trigger Death 
 config.carianstyle.allowMobTriggerDeathEnchantments.tooltip=Whether non-player creatures may trigger death and near-death enchantments.\n§7false§r = blocked (recommended default)\n§7true§r = allowed\n\n§eCoverage:§r\n• DEAD category: Scarlet Aeonia, Spreading Frenzy, Greatblade Phalanx,\n  Ancient Dragons' Lightning Strike\n• Near-death triggers in the RECOLLECT category: Full Moon,\n  Those Who Live in Death, Placidusax's Rewind\n\n§cKeeping this disabled is recommended.§r\nIt stops elite mobs and bosses from gaining revives, area retaliation,\nlightning storms and homing glintblades the instant they are killed,\nwhich players tend to find deeply unfair.\n\n§7Note:§r this option only applies when "Allow Mobs to Trigger Enchantments" above is enabled.
 config.carianstyle.hideStealthHitbox=Hide Stealthed Players' Hitboxes
 config.carianstyle.hideStealthHitbox.tooltip=Players under Carian Style stealth show no hitbox in anyone's F3+B view.\n§7true§r = hidden (default)\n§7false§r = shown (old behaviour)\n\n§eWhy:§r\nStealth only hides the player model; vanilla F3+B still draws the hitbox,\nso anyone can see through stealth in PvP just by pressing F3+B.\n\n§7Server-authoritative:§r in multiplayer the server's setting applies;\nthis option on a client has no effect there.
+config.carianstyle.category.effectLevelCap=Effect level caps
+config.carianstyle.category.effectLevelCap.tooltip=Caps the effective level regardless of the source. Set to 0 for no limit.
+config.carianstyle.category.incision=Seppuku
+config.carianstyle.category.incision.tooltip=Lethal damage settings for Seppuku.
+config.carianstyle.category.burning=Burning
+config.carianstyle.category.burning.tooltip=Applies to Destined Death, Blade of Death, Black Flame Blade, Unendurable Frenzy and Frenzied Burst.
+config.carianstyle.goldenVowVictimMaxLevel=Golden Vow damage reduction level cap
+config.carianstyle.goldenVowVictimMaxLevel.tooltip=Each level reduces damage taken by 10%. Set to 0 for no limit.
+config.carianstyle.goldenVowAttackerMaxLevel=Golden Vow attack level cap
+config.carianstyle.goldenVowAttackerMaxLevel.tooltip=Each level increases damage dealt by 15%. Set to 0 for no limit.
+config.carianstyle.erdtreeProtectionMaxLevel=Protection of the Erdtree level cap
+config.carianstyle.erdtreeProtectionMaxLevel.tooltip=Each level reduces damage from non-living sources by 20%. Set to 0 for no limit.
+config.carianstyle.incisionMaxLevel=Seppuku level cap
+config.carianstyle.incisionMaxLevel.tooltip=Limits the effects of Seppuku on attack damage, attack speed, armor and armor toughness. Set to 0 for no limit.
+config.carianstyle.lethalRetryInterval=Lethal hit retry interval
+config.carianstyle.lethalRetryInterval.tooltip=Ticks between lethal hits if the target survives. The default is 10 ticks. Set to 1 to retry every tick.
+config.carianstyle.refreshInsteadOfStack=Refresh burning instead of stacking
+config.carianstyle.refreshInsteadOfStack.tooltip=Repeat hits by the same attacker with the same enchantment replace the previous burn and restart its duration. Burns stack by default.
 carianstyle.hud.blood_resonance=Mohgwyn
 carianstyle.hud.moon_resonance=Age of Stars
 carianstyle.hud.time_reversal_stored=Stored Damage

@@ -118,13 +118,13 @@ public class EnchantmentBlackFlameBlade extends EnchantmentBase {
         // 每tick伤害 = 原伤害×等级×0.15/100
         float damagePerTick = ctx.getDamage() * effectiveLevel * (float) DAMAGE_PER_LEVEL.get() / DOT_DURATION.getInt();
 
-        DamageOverTimeManager.applyLinear(
-                victim,
+        DamageOverTimeManager.applyBurning(
+                VALUE_ID, ctx.getHolder(), victim,
                 damagePerTick,
                 DOT_DURATION.getInt(),
                 DOT_DELAY.getInt(),
                 ctx.getDamageSource(),
-                true
+                null
         );
     }
 

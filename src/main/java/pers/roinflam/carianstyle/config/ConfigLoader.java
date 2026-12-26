@@ -178,6 +178,19 @@ public final class ConfigLoader {
      */
     public static boolean hideStealthHitbox = true;
 
+    public static int goldenVowVictimMaxLevel = 0;
+    public static int goldenVowAttackerMaxLevel = 0;
+    public static int erdtreeProtectionMaxLevel = 0;
+    public static int incisionMaxLevel = 0;
+    public static int incisionLethalRetryInterval = 10;
+
+    public static boolean refreshBurning = false;
+
+    // level 是 amplifier + 1；cap 为 0 表示不限
+    public static int capEffectLevel(int level, int cap) {
+        return cap > 0 ? Math.min(level, cap) : level;
+    }
+
     /**
      * 从配置规格同步到静态字段
      * <p>
@@ -227,6 +240,13 @@ public final class ConfigLoader {
 
         // v2.5新增：同步隐身碰撞箱屏蔽开关
         hideStealthHitbox = ConfigSpec.stealth.hideStealthHitbox;
+
+        goldenVowVictimMaxLevel = ConfigSpec.effectLevelCap.goldenVowVictimMaxLevel;
+        goldenVowAttackerMaxLevel = ConfigSpec.effectLevelCap.goldenVowAttackerMaxLevel;
+        erdtreeProtectionMaxLevel = ConfigSpec.effectLevelCap.erdtreeProtectionMaxLevel;
+        incisionMaxLevel = ConfigSpec.effectLevelCap.incisionMaxLevel;
+        incisionLethalRetryInterval = ConfigSpec.incision.lethalRetryInterval;
+        refreshBurning = ConfigSpec.burning.refreshInsteadOfStack;
 
         // 静态字段全部换完再递增版本号：isDisabled() 读到新版本号时一定能看到新的 uninstallEnchantment
         BAKE_GENERATION.incrementAndGet();

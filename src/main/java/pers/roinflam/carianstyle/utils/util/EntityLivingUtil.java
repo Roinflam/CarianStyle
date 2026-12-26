@@ -3,6 +3,7 @@ package pers.roinflam.carianstyle.utils.util;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.network.datasync.DataParameter;
 import net.minecraft.network.datasync.EntityDataManager;
 import net.minecraft.util.DamageSource;
@@ -29,6 +30,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * Provides jump control, item use acceleration, true damage, etc.
  */
 public class EntityLivingUtil {
+    private static final Field ATTACKING_PLAYER = Reflect.field(EntityLivingBase.class, "attackingPlayer", "field_70717_bb");
+    private static final Field RECENTLY_HIT = Reflect.field(EntityLivingBase.class, "recentlyHit", "field_70718_bc");
+
 
     /**
      * 代价致死一击的伤害倍率（× 最大生命）。
@@ -175,6 +179,19 @@ public class EntityLivingUtil {
         ReflectionCache.invokeUpdatingUsingItem(livingEntity);
     }
 
+    // 追加伤害可能先于原版的击杀归属结算，100 刻沿用原版的经验掉落判定。
+    public static void creditKill(@Nonnull EntityLivingBase victim, @Nullable Entity attacker) {
+        if (!(attacker instanceof EntityPlayer) || victim instanceof EntityPlayer) {
+            return;
+        }
+        try {
+            ATTACKING_PLAYER.set(victim, attacker);
+            RECENTLY_HIT.setInt(victim, 100);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /**
      * 强制杀死实体
      * <p>
@@ -188,6 +205,7 @@ public class EntityLivingUtil {
      */
     public static void kill(@Nullable EntityLivingBase livingEntity, @Nonnull DamageSource damageSource) {
         if (livingEntity != null && livingEntity.isEntityAlive()) {
+            creditKill(livingEntity, damageSource.getTrueSource());
             damageHealthDirectly(livingEntity, livingEntity.getHealth());
             if (livingEntity.getHealth() <= 0.0F) {
                 livingEntity.onDeath(damageSource);
@@ -284,6 +302,7 @@ public class EntityLivingUtil {
         damageHealthDirectly(entity, damage);
 
         if (wasAlive && entity.getHealth() <= 0.0F) {
+            creditKill(entity, source.getTrueSource());
             entity.onDeath(source);
         }
     }

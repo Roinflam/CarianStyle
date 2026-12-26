@@ -301,6 +301,24 @@ config.carianstyle.allowMobTriggerDeathEnchantments=允许怪物触发死亡/濒
 config.carianstyle.allowMobTriggerDeathEnchantments.tooltip=是否允许非玩家生物触发死亡/濒死类附魔\n§7false§r = 拦截（默认推荐）\n§7true§r = 允许\n\n§e覆盖范围：§r\n• DEAD 分类：猩红艾奥尼亚、发狂扩散、巨剑阵、古龙雷击\n• RECOLLECT 分类濒死触发：满月、死诞者、普拉顿桑克斯的回溯\n\n§c建议保持禁用§r\n避免精英怪/Boss 在被击杀的瞬间获得复活、\n范围反伤、闪电雨、辉剑追踪等过强的反击能力\n防止玩家被打破防\n\n§7注意：§r仅当上方的「允许怪物触发附魔」启用时此选项才生效
 config.carianstyle.hideStealthHitbox=隐藏隐身玩家的碰撞箱
 config.carianstyle.hideStealthHitbox.tooltip=处于卡利亚式隐身的玩家，其碰撞箱在所有人的 F3+B 中都不显示\n§7true§r = 隐藏（默认）\n§7false§r = 显示（旧版行为）\n\n§e为什么需要：§r\n隐身只会隐藏玩家模型，原版 F3+B 仍会画出碰撞箱\nPvP 中按一下 F3+B 就能看穿任何隐身者\n\n§7由服务端决定：§r多人游戏以服务器的配置为准\n客户端本地的这一项不起作用
+config.carianstyle.category.effectLevelCap=效果等级上限
+config.carianstyle.category.effectLevelCap.tooltip=限制各类来源的效果参与计算时的等级。0 表示不限制。
+config.carianstyle.category.incision=切腹
+config.carianstyle.category.incision.tooltip=切腹的致命伤害设置。
+config.carianstyle.category.burning=燃烧
+config.carianstyle.category.burning.tooltip=适用于命定之死、死亡刀刃、黑焰刀刃、难耐癫火和划空癫火。
+config.carianstyle.goldenVowVictimMaxLevel=黄金树立誓的减伤等级上限
+config.carianstyle.goldenVowVictimMaxLevel.tooltip=每级减少 10% 所受伤害。0 表示不限制。
+config.carianstyle.goldenVowAttackerMaxLevel=黄金树立誓的增伤等级上限
+config.carianstyle.goldenVowAttackerMaxLevel.tooltip=每级增加 15% 造成的伤害。0 表示不限制。
+config.carianstyle.erdtreeProtectionMaxLevel=黄金树庇护的等级上限
+config.carianstyle.erdtreeProtectionMaxLevel.tooltip=伤害来源并非生物时，每级减少 20% 所受伤害。0 表示不限制。
+config.carianstyle.incisionMaxLevel=切腹的等级上限
+config.carianstyle.incisionMaxLevel.tooltip=限制切腹对攻击力、攻击速度、护甲值和护甲韧性的影响。0 表示不限制。
+config.carianstyle.lethalRetryInterval=致命伤害重试间隔
+config.carianstyle.lethalRetryInterval.tooltip=目标承受切腹的致命伤害后仍存活时，再次结算前等待的游戏刻数。默认 10 刻，设为 1 则每刻结算。
+config.carianstyle.refreshInsteadOfStack=再次命中时刷新燃烧
+config.carianstyle.refreshInsteadOfStack.tooltip=同一攻击者以同一附魔再次命中时，新燃烧替换旧燃烧并重新计时。默认关闭，燃烧可以叠加。
 carianstyle.hud.blood_resonance=蒙格温
 carianstyle.hud.moon_resonance=群星
 carianstyle.hud.time_reversal_stored=回溯储存

@@ -2,7 +2,6 @@ package pers.roinflam.carianstyle.utils.helper;
 
 import com.google.common.collect.MapMaker;
 import net.minecraft.entity.player.EntityPlayer;
-import net.minecraft.server.MinecraftServer;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.event.FMLServerStoppedEvent;
@@ -71,7 +70,7 @@ import java.util.Set;
  *
  * <h3>线程与清理</h3>
  * <p>
- * 只在服务端生效，客户端调用直接忽略。队列只在服务端主线程读写，不在主线程上的调用会转交给服务端线程。
+ * 只在服务端生效，客户端调用直接忽略。不同维度的伤害事件可能同时登记玩家。
  * 同一玩家在一个 tick 内登记多次只清零一次。队列每个 tick 清空，不会长期持有玩家对象：
  * 下线的玩家会立刻移出队列；已被移出世界的玩家对象（{@code isDead}，例如重生或从末地回主世界
  * 之后被换掉的旧对象）处理时跳过；死亡还没重生的玩家清零也没有副作用，重生后是新的玩家对象，冷却从零开始；
@@ -81,11 +80,10 @@ import java.util.Set;
 @Mod.EventBusSubscriber(modid = Reference.MOD_ID)
 public final class AttackCooldownHelper {
 
-    /** 等待清零的玩家，按对象身份去重；只在服务端主线程读写 */
-    private static final Set<EntityPlayer> PENDING = Collections.newSetFromMap(new IdentityHashMap<>());
+    // 重生前后的玩家对象编号相同，按对象身份去重。
+    private static final Set<EntityPlayer> PENDING = Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
 
-    /** 本 tick 内已经「消耗」过这一下挥击的玩家（见 {@link #spendSwing}）；只在服务端主线程读写 */
-    private static final Set<EntityPlayer> SPENT = Collections.newSetFromMap(new IdentityHashMap<>());
+    private static final Set<EntityPlayer> SPENT = Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
 
     /**
      * 1.12.2 版：玩家 → 出手前的蓄力（0~1）。弱键、按对象身份比较，下线 / 重生换掉的旧玩家对象自动释放；
@@ -160,11 +158,6 @@ public final class AttackCooldownHelper {
         if (player.world.isRemote) {
             return true;
         }
-        MinecraftServer server = player.getServer();
-        if (server != null && !server.isCallingFromMinecraftThread()) {
-            resetNextTick(player);
-            return true;
-        }
         if (!SPENT.add(player)) {
             return false;
         }
@@ -183,11 +176,6 @@ public final class AttackCooldownHelper {
      */
     public static void resetNextTick(@Nonnull EntityPlayer player) {
         if (player.world.isRemote) {
-            return;
-        }
-        MinecraftServer server = player.getServer();
-        if (server != null && !server.isCallingFromMinecraftThread()) {
-            server.addScheduledTask(() -> resetNextTick(player));
             return;
         }
         PENDING.add(player);

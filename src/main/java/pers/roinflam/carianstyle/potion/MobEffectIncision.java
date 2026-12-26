@@ -13,6 +13,7 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import pers.roinflam.carianstyle.base.potion.icon.IconBase;
+import pers.roinflam.carianstyle.config.ConfigLoader;
 import pers.roinflam.carianstyle.enchantment.recollect.EnchantmentTimeReversal;
 import pers.roinflam.carianstyle.init.CarianStylePotion;
 import pers.roinflam.carianstyle.mc112.attr.Operation;
@@ -20,6 +21,9 @@ import pers.roinflam.carianstyle.source.NewDamageSource;
 import pers.roinflam.carianstyle.utils.Reference;
 
 import javax.annotation.Nonnull;
+import java.util.Collections;
+import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.UUID;
 
 /**
@@ -144,6 +148,7 @@ public class MobEffectIncision extends IconBase {
      * {@code Float.MAX_VALUE} 在后续伤害计算中产生溢出 / NaN。</p>
      */
     private static final float LETHAL_DAMAGE_MULTIPLIER = 10.0f;
+    private static final Map<EntityLivingBase, Long> LETHAL_RETRY_AT = Collections.synchronizedMap(new WeakHashMap<>());
 
     public MobEffectIncision(boolean isBadEffectIn, int liquidColorIn) {
         super(isBadEffectIn, liquidColorIn);
@@ -213,6 +218,12 @@ public class MobEffectIncision extends IconBase {
         super.applyAttributesModifiersToEntity(entityLivingBaseIn, attributeMapIn, amplifier);
     }
 
+    @Override
+    public double getAttributeModifierAmount(int amplifier, @Nonnull AttributeModifier modifier) {
+        int level = ConfigLoader.capEffectLevel(amplifier + 1, ConfigLoader.incisionMaxLevel);
+        return super.getAttributeModifierAmount(level - 1, modifier);
+    }
+
     /**
      * 治疗量+60%
      */
@@ -263,10 +274,24 @@ public class MobEffectIncision extends IconBase {
             } else {
                 // v3.1 致死路径：改走原版伤害管线，不再用 EntityLivingUtil.kill 强制处决。
                 // 原实现会绕过伤害管线，导致不死图腾与各类免死机制全部失效。
+                int retryInterval = ConfigLoader.incisionLethalRetryInterval;
+                long now = entityLivingBaseIn.world.getTotalWorldTime();
+                if (retryInterval > 1) {
+                    Long retryAt = LETHAL_RETRY_AT.get(entityLivingBaseIn);
+                    // 上界防游戏时间被改小、间隔被调小后一直不试
+                    if (retryAt != null && now < retryAt && retryAt - now <= retryInterval) {
+                        return;
+                    }
+                }
                 entityLivingBaseIn.attackEntityFrom(
                         NewDamageSource.hemorrhage(entityLivingBaseIn.world),
                         entityLivingBaseIn.getMaxHealth() * LETHAL_DAMAGE_MULTIPLIER
                 );
+                if (retryInterval > 1 && entityLivingBaseIn.isEntityAlive()) {
+                    LETHAL_RETRY_AT.put(entityLivingBaseIn, now + retryInterval);
+                } else {
+                    LETHAL_RETRY_AT.remove(entityLivingBaseIn);
+                }
                 return;
             }
         }

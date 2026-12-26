@@ -10,6 +10,7 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import pers.roinflam.carianstyle.base.potion.icon.IconBase;
+import pers.roinflam.carianstyle.config.ConfigLoader;
 import pers.roinflam.carianstyle.init.CarianStylePotion;
 import pers.roinflam.carianstyle.mc112.damage.DamageTags;
 import pers.roinflam.carianstyle.utils.Reference;
@@ -58,7 +59,8 @@ public class MobEffectGoldenVow extends IconBase {
         if (victimEffect != null) {
             int amplifier = victimEffect.getAmplifier();
             // 倍率不能小于 0：效果等级还可能被野兽健壮这类附魔抬高，负的伤害量会被后面的增减伤带歪
-            evt.setAmount(evt.getAmount() * Math.max(0.0f, 1 - (amplifier + 1) * 0.1f));
+            int level = ConfigLoader.capEffectLevel(amplifier + 1, ConfigLoader.goldenVowVictimMaxLevel);
+            evt.setAmount(evt.getAmount() * Math.max(0.0f, 1 - level * 0.1f));
         }
 
         // 攻击者增伤
@@ -67,7 +69,8 @@ public class MobEffectGoldenVow extends IconBase {
             PotionEffect attackerEffect = attacker.getActivePotionEffect(CarianStylePotion.GOLDEN_VOW.get());
             if (attackerEffect != null) {
                 int amplifier = attackerEffect.getAmplifier();
-                evt.setAmount(evt.getAmount() * (1 + (amplifier + 1) * 0.15f));
+                int level = ConfigLoader.capEffectLevel(amplifier + 1, ConfigLoader.goldenVowAttackerMaxLevel);
+                evt.setAmount(evt.getAmount() * (1 + level * 0.15f));
             }
         }
     }

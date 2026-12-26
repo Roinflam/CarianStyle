@@ -63,6 +63,18 @@ public final class ConfigSpec {
     @Config.Comment("Stealth Configuration")
     public static final Stealth stealth = new Stealth();
 
+    @Config.LangKey("config.carianstyle.category.effectLevelCap")
+    @Config.Comment("Caps the effective level regardless of the source. Set to 0 for no limit.")
+    public static final EffectLevelCap effectLevelCap = new EffectLevelCap();
+
+    @Config.LangKey("config.carianstyle.category.incision")
+    @Config.Comment("Lethal damage settings for Seppuku.")
+    public static final Incision incision = new Incision();
+
+    @Config.LangKey("config.carianstyle.category.burning")
+    @Config.Comment("Applies to Destined Death, Blade of Death, Black Flame Blade, Unendurable Frenzy and Frenzied Burst.")
+    public static final Burning burning = new Burning();
+
     private ConfigSpec() {
     }
 
@@ -261,5 +273,40 @@ public final class ConfigSpec {
                 "Default: true (hidden)"
         })
         public boolean hideStealthHitbox = true;
+    }
+
+    public static class EffectLevelCap {
+        @Config.LangKey("config.carianstyle.goldenVowVictimMaxLevel")
+        @Config.Comment("Each level reduces damage taken by 10%.")
+        @Config.RangeInt(min = 0, max = 255)
+        public int goldenVowVictimMaxLevel = 0;
+
+        @Config.LangKey("config.carianstyle.goldenVowAttackerMaxLevel")
+        @Config.Comment("Each level increases damage dealt by 15%.")
+        @Config.RangeInt(min = 0, max = 255)
+        public int goldenVowAttackerMaxLevel = 0;
+
+        @Config.LangKey("config.carianstyle.erdtreeProtectionMaxLevel")
+        @Config.Comment("Each level reduces damage from non-living sources by 20%.")
+        @Config.RangeInt(min = 0, max = 255)
+        public int erdtreeProtectionMaxLevel = 0;
+
+        @Config.LangKey("config.carianstyle.incisionMaxLevel")
+        @Config.Comment("Limits the effects of Seppuku on attack damage, attack speed, armor and armor toughness.")
+        @Config.RangeInt(min = 0, max = 255)
+        public int incisionMaxLevel = 0;
+    }
+
+    public static class Incision {
+        @Config.LangKey("config.carianstyle.lethalRetryInterval")
+        @Config.Comment("Ticks between lethal hits if the target survives. The default is 10 ticks. Set to 1 to retry every tick.")
+        @Config.RangeInt(min = 1, max = 200)
+        public int lethalRetryInterval = 10;
+    }
+
+    public static class Burning {
+        @Config.LangKey("config.carianstyle.refreshInsteadOfStack")
+        @Config.Comment("Repeat hits by the same attacker with the same enchantment replace the previous burn and restart its duration. Burns stack by default.")
+        public boolean refreshInsteadOfStack = false;
     }
 }
