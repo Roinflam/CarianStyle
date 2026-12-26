@@ -15,6 +15,7 @@ import pers.roinflam.carianstyle.base.enchantment.EnchantmentBase;
 import pers.roinflam.carianstyle.annotation.context.EnchantmentContext;
 import pers.roinflam.carianstyle.utils.helper.AttackCooldownHelper;
 import pers.roinflam.carianstyle.utils.java.random.RandomUtil;
+import pers.roinflam.carianstyle.utils.util.EntityLivingUtil;
 import pers.roinflam.carianstyle.visual.effect.CarianStyleCombatArtEffects;
 
 /**
@@ -92,6 +93,7 @@ public class EnchantmentDoubleSlash extends EnchantmentBase {
         // 额外魔法伤害
         // 1.20.1: 使用原版魔法伤害源
         float extraDamage = ctx.getDamage() * level * 0.2f;
+        EntityLivingUtil.creditKill(victim, player);
         victim.hurt(victim.damageSources().magic(), extraDamage);
 
         // v2.1：播放「两道交叉刀光」自绘特效。

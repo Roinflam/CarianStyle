@@ -6,6 +6,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import pers.roinflam.carianstyle.config.ConfigLoader;
 import pers.roinflam.carianstyle.event.LivingDeathEvent;
 import pers.roinflam.carianstyle.bus.EventPriority;
 import pers.roinflam.carianstyle.bus.SubscribeEvent;
@@ -19,6 +20,8 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.BiFunction;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 import pers.roinflam.carianstyle.event.ServerTickEvent;
@@ -162,15 +165,8 @@ public class DamageOverTimeManager {
      */
     private static final List<DoTEntry> ACTIVE_DOTS = new ArrayList<>(256);
 
-    /**
-     * 待添加队列
-     * <p>
-     * apply() 可能在 ServerTick 遍历期间被间接触发（通过kill触发DeathEvent，
-     * DeathEvent中某些附魔又调用apply），使用 pending 队列延迟到遍历结束后批量添加，
-     * 避免 ConcurrentModificationException。
-     * </p>
-     */
-    private static final List<DoTEntry> PENDING = new ArrayList<>(64);
+    // 维度线程和死亡事件都能登记伤害，统一在服务端 tick 中并入活跃列表。
+    private static final Queue<DoTEntry> PENDING = new ConcurrentLinkedQueue<>();
 
     /**
      * 是否正在遍历中
@@ -323,6 +319,17 @@ public class DamageOverTimeManager {
         addEntry(entry);
     }
 
+    // 癫火的伤害源没有攻击者，反噬也要按施加者和附魔分别刷新。
+    public static void applyBurning(@Nonnull String burningId, @Nonnull LivingEntity owner, @Nonnull LivingEntity target,
+                                    float damagePerTick, int durationTicks, int initialDelay,
+                                    @Nonnull DamageSource source,
+                                    @Nullable BiFunction<Float, Integer, Float> scalingFunction) {
+        DoTEntry entry = new DoTEntry(target, damagePerTick, durationTicks, initialDelay, source, true, scalingFunction, null, owner == target);
+        entry.burningId = burningId;
+        entry.ownerId = owner.getId();
+        addEntry(entry);
+    }
+
     /**
      * 查询某实体身上、由指定来源造成的持续伤害<b>剩余总量</b>（v1.1 新增）
      * <p>
@@ -359,8 +366,7 @@ public class DamageOverTimeManager {
         }
         // 待添加队列里的条目同样算数：它们是本 tick 刚注册的，
         // 漏掉会让 HUD 在受击后的第一次轮询少显示一截
-        for (int i = 0; i < PENDING.size(); i++) {
-            DoTEntry dot = PENDING.get(i);
+        for (DoTEntry dot : PENDING) {
             if (dot.targetId == targetId && tag.equals(dot.tag)) {
                 total += dot.remainingDamage();
             }
@@ -405,24 +411,59 @@ public class DamageOverTimeManager {
         return String.format("[DoT管理器] 活跃: %d | 待添加: %d", ACTIVE_DOTS.size(), PENDING.size());
     }
 
-    // ==================== 内部方法 ====================
-
-    /**
-     * 添加效果条目
-     */
     private static void addEntry(@Nonnull DoTEntry entry) {
-        if (iterating) {
-            PENDING.add(entry);
-        } else {
-            ACTIVE_DOTS.add(entry);
+        PENDING.add(entry);
+    }
+
+    private static void drainPending() {
+        DoTEntry dot;
+        while ((dot = PENDING.poll()) != null) {
+            if (!ConfigLoader.refreshBurning || !replaceBurning(dot)) {
+                ACTIVE_DOTS.add(dot);
+            }
         }
     }
 
-    // ==================== ServerTick 处理 ====================
+    private static boolean sameBurning(DoTEntry incoming, DoTEntry old) {
+        return old.target == incoming.target && old.ownerId == incoming.ownerId && incoming.burningId.equals(old.burningId);
+    }
 
-    /**
-     * 每tick处理所有活跃的持续伤害效果
-     */
+    private static boolean replaceBurning(@Nonnull DoTEntry dot) {
+        if (dot.burningId == null) {
+            return false;
+        }
+        int first = -1;
+        boolean duplicates = false;
+        int delay = dot.remainingDelay;
+        DoTEntry strongest = dot;
+        for (int i = 0; i < ACTIVE_DOTS.size(); i++) {
+            DoTEntry old = ACTIVE_DOTS.get(i);
+            if (!sameBurning(dot, old)) {
+                continue;
+            }
+            if (first < 0) {
+                first = i;
+            } else {
+                duplicates = true;
+            }
+            // 高频命中不能把首次扣血一直往后推。同一刻的多段伤害只取最大值。
+            delay = Math.min(delay, old.remainingDelay);
+            if (!old.ticked && old.baseDamagePerTick >= strongest.baseDamagePerTick) {
+                strongest = old;
+            }
+        }
+        if (first < 0) {
+            return false;
+        }
+        // 热加载前按叠加规则留下的多份燃烧，在下一次命中时一起替换。
+        if (duplicates) {
+            ACTIVE_DOTS.subList(first + 1, ACTIVE_DOTS.size()).removeIf(old -> sameBurning(dot, old));
+        }
+        strongest.remainingDelay = delay;
+        ACTIVE_DOTS.set(first, strongest);
+        return true;
+    }
+
     @SubscribeEvent
     public static void onServerTick(@Nonnull ServerTickEvent.Pre event) {
 
@@ -430,11 +471,7 @@ public class DamageOverTimeManager {
             return;
         }
 
-        // 先合并 pending
-        if (!PENDING.isEmpty()) {
-            ACTIVE_DOTS.addAll(PENDING);
-            PENDING.clear();
-        }
+        drainPending();
 
         iterating = true;
         try {
@@ -453,11 +490,7 @@ public class DamageOverTimeManager {
             }
         }
 
-        // 遍历期间可能有新的效果通过 kill -> DeathEvent -> 附魔逻辑 加入 pending
-        if (!PENDING.isEmpty()) {
-            ACTIVE_DOTS.addAll(PENDING);
-            PENDING.clear();
-        }
+        drainPending();
     }
 
     /**
@@ -593,6 +626,11 @@ public class DamageOverTimeManager {
          */
         final boolean selfInflicted;
 
+        @Nullable
+        String burningId;
+        int ownerId;
+        boolean ticked;
+
         int remainingDelay;
         int remainingTicks;
         int elapsedDamageTicks;
@@ -633,6 +671,7 @@ public class DamageOverTimeManager {
          * @return true=效果结束需移除
          */
         boolean tick() {
+            ticked = true;
             // 本次遍历里已经合并扣过血的玩家，血量以虚拟血量为准（v1.3）
             boolean merged = MERGED_HEALTH.containsKey(target);
             float health = merged ? MERGED_HEALTH.getFloat(target) : target.getHealth();

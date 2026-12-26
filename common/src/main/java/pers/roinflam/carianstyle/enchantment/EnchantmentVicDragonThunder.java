@@ -21,6 +21,7 @@ import pers.roinflam.carianstyle.base.enchantment.EnchantmentBase;
 import pers.roinflam.carianstyle.base.enchantment.EnchantmentEventHandler;
 import pers.roinflam.carianstyle.tuning.EnchantmentValues;
 import pers.roinflam.carianstyle.utils.java.random.RandomUtil;
+import pers.roinflam.carianstyle.utils.util.EntityLivingUtil;
 import pers.roinflam.carianstyle.visual.effect.CarianStyleEffects;
 import pers.roinflam.carianstyle.base.enchantment.EnchantmentLevels;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
@@ -241,6 +242,7 @@ public class EnchantmentVicDragonThunder extends EnchantmentBase {
             magnification = 2;
         }
 
+        EntityLivingUtil.creditKill(victim, attacker);
         victim.hurt(victim.damageSources().lightningBolt(), evt.getAmount() * level * (float) DAMAGE_PER_LEVEL.get() * magnification);
     }
 

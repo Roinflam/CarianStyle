@@ -1,6 +1,5 @@
 package pers.roinflam.carianstyle.utils.helper;
 
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.player.Player;
 import pers.roinflam.carianstyle.event.PlayerEvent;
 import pers.roinflam.carianstyle.event.ServerStoppedEvent;
@@ -58,7 +57,7 @@ import pers.roinflam.carianstyle.event.ServerTickEvent;
  *
  * <h3>线程与清理</h3>
  * <p>
- * 只在服务端生效，客户端调用直接忽略。队列只在服务端主线程读写，不在主线程上的调用会转交给服务端线程。
+ * 只在服务端生效，客户端调用直接忽略。不同维度的伤害事件可能同时登记玩家。
  * 同一玩家在一个 tick 内登记多次只清零一次。队列每个 tick 清空，不会长期持有玩家对象：
  * 下线的玩家会立刻移出队列；已被移出世界的玩家对象（{@code isRemoved()}，例如重生或从末地回主世界
  * 之后被换掉的旧对象）处理时跳过；死亡还没重生的玩家清零也没有副作用，重生后是新的玩家对象，冷却从零开始；
@@ -68,11 +67,10 @@ import pers.roinflam.carianstyle.event.ServerTickEvent;
 @EventBusSubscriber
 public final class AttackCooldownHelper {
 
-    /** 等待清零的玩家，按对象身份去重；只在服务端主线程读写 */
-    private static final Set<Player> PENDING = Collections.newSetFromMap(new IdentityHashMap<>());
+    // 重生前后的玩家对象编号相同，按对象身份去重。
+    private static final Set<Player> PENDING = Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
 
-    /** 本 tick 内已经「消耗」过这一下挥击的玩家（见 {@link #spendSwing}）；只在服务端主线程读写 */
-    private static final Set<Player> SPENT = Collections.newSetFromMap(new IdentityHashMap<>());
+    private static final Set<Player> SPENT = Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
 
     private AttackCooldownHelper() {
     }
@@ -97,11 +95,6 @@ public final class AttackCooldownHelper {
         if (player.level().isClientSide) {
             return true;
         }
-        MinecraftServer server = player.getServer();
-        if (server != null && !server.isSameThread()) {
-            resetNextTick(player);
-            return true;
-        }
         if (!SPENT.add(player)) {
             return false;
         }
@@ -120,11 +113,6 @@ public final class AttackCooldownHelper {
      */
     public static void resetNextTick(@Nonnull Player player) {
         if (player.level().isClientSide) {
-            return;
-        }
-        MinecraftServer server = player.getServer();
-        if (server != null && !server.isSameThread()) {
-            server.execute(() -> resetNextTick(player));
             return;
         }
         PENDING.add(player);

@@ -4,7 +4,10 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import pers.roinflam.carianstyle.mixin.accessor.LivingEntityAccessor;
 import pers.roinflam.carianstyle.mixin.accessor.SynchedEntityDataAccessor;
 import pers.roinflam.carianstyle.config.ConfigLoader;
 import pers.roinflam.carianstyle.enchantment.recollect.EnchantmentTimeReversal;
@@ -110,6 +113,16 @@ public class EntityLivingUtil {
         ReflectionCache.invokeUpdatingUsingItem(livingEntity);
     }
 
+    // 原版 setLastHurtByPlayer 用的是实体年龄，经验掉落判定需要受击后的 100 刻倒计时。
+    public static void creditKill(@Nonnull LivingEntity victim, @Nullable Entity attacker) {
+        if (!(attacker instanceof Player player) || victim instanceof Player) {
+            return;
+        }
+        LivingEntityAccessor accessor = (LivingEntityAccessor) victim;
+        accessor.carianstyle$setLastHurtByPlayer(player);
+        accessor.carianstyle$setLastHurtByPlayerTime(100);
+    }
+
     /**
      * 强制杀死实体
      * <p>
@@ -123,6 +136,7 @@ public class EntityLivingUtil {
      */
     public static void kill(@Nullable LivingEntity livingEntity, @Nonnull DamageSource damageSource) {
         if (livingEntity != null && livingEntity.isAlive()) {
+            creditKill(livingEntity, damageSource.getEntity());
             damageHealthDirectly(livingEntity, livingEntity.getHealth());
             if (livingEntity.getHealth() <= 0.0F) {
                 livingEntity.die(damageSource);
@@ -218,6 +232,7 @@ public class EntityLivingUtil {
         damageHealthDirectly(entity, damage);
 
         if (wasAlive && entity.getHealth() <= 0.0F) {
+            creditKill(entity, source.getEntity());
             entity.die(source);
         }
     }

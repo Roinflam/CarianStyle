@@ -1,12 +1,15 @@
 package pers.roinflam.carianstyle.potion;
 
+import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeMap;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import pers.roinflam.carianstyle.config.ConfigLoader;
 import pers.roinflam.carianstyle.event.LivingHealEvent;
 import pers.roinflam.carianstyle.bus.EventPriority;
 import pers.roinflam.carianstyle.bus.SubscribeEvent;
@@ -17,6 +20,10 @@ import pers.roinflam.carianstyle.source.NewDamageSource;
 import pers.roinflam.carianstyle.utils.Reference;
 
 import javax.annotation.Nonnull;
+import java.util.Collections;
+import java.util.Map;
+import java.util.WeakHashMap;
+import java.util.function.BiConsumer;
 import pers.roinflam.carianstyle.bus.EventBusSubscriber;
 
 /**
@@ -170,6 +177,7 @@ public class MobEffectIncision extends IconBase {
      * {@code Float.MAX_VALUE} 在后续伤害计算中产生溢出 / NaN。</p>
      */
     private static final float LETHAL_DAMAGE_MULTIPLIER = 10.0f;
+    private static final Map<LivingEntity, Long> LETHAL_RETRY_AT = Collections.synchronizedMap(new WeakHashMap<>());
 
     public MobEffectIncision(boolean isBadEffectIn, int liquidColorIn) {
         super(isBadEffectIn ? MobEffectCategory.HARMFUL : MobEffectCategory.BENEFICIAL, liquidColorIn);
@@ -238,7 +246,16 @@ public class MobEffectIncision extends IconBase {
             speedAttr.addOrUpdateTransientModifier(
                     new AttributeModifier(ID, 1.2, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
         }
-        super.addAttributeModifiers(attributeMapIn, amplifier);
+        super.addAttributeModifiers(attributeMapIn, cappedAmplifier(amplifier));
+    }
+
+    @Override
+    public void createModifiers(int amplifier, @Nonnull BiConsumer<Holder<Attribute>, AttributeModifier> consumer) {
+        super.createModifiers(cappedAmplifier(amplifier), consumer);
+    }
+
+    private static int cappedAmplifier(int amplifier) {
+        return ConfigLoader.capEffectLevel(amplifier + 1, ConfigLoader.incisionMaxLevel) - 1;
     }
 
     /**
@@ -293,10 +310,24 @@ public class MobEffectIncision extends IconBase {
             } else {
                 // v3.1 致死路径：改走原版伤害管线，不再用 EntityLivingUtil.kill 强制处决。
                 // 原实现会绕过 hurt()，导致不死图腾与各类免死机制全部失效。
+                int retryInterval = ConfigLoader.incisionLethalRetryInterval;
+                long now = entityLivingBaseIn.level().getGameTime();
+                if (retryInterval > 1) {
+                    Long retryAt = LETHAL_RETRY_AT.get(entityLivingBaseIn);
+                    // 上界防游戏时间被改小、间隔被调小后一直不试
+                    if (retryAt != null && now < retryAt && retryAt - now <= retryInterval) {
+                        return true;
+                    }
+                }
                 entityLivingBaseIn.hurt(
                         NewDamageSource.hemorrhage(entityLivingBaseIn.level()),
                         entityLivingBaseIn.getMaxHealth() * LETHAL_DAMAGE_MULTIPLIER
                 );
+                if (retryInterval > 1 && entityLivingBaseIn.isAlive()) {
+                    LETHAL_RETRY_AT.put(entityLivingBaseIn, now + retryInterval);
+                } else {
+                    LETHAL_RETRY_AT.remove(entityLivingBaseIn);
+                }
                 return true;
             }
         }

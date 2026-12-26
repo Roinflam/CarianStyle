@@ -142,6 +142,14 @@ public final class ConfigLoader {
 
         public final ModConfigSpec.BooleanValue hideStealthHitbox;
 
+        public final ModConfigSpec.IntValue goldenVowVictimMaxLevel;
+        public final ModConfigSpec.IntValue goldenVowAttackerMaxLevel;
+        public final ModConfigSpec.IntValue erdtreeProtectionMaxLevel;
+        public final ModConfigSpec.IntValue incisionMaxLevel;
+        public final ModConfigSpec.IntValue incisionLethalRetryInterval;
+
+        public final ModConfigSpec.BooleanValue refreshBurning;
+
         /**
          * 构造配置
          *
@@ -474,6 +482,57 @@ public final class ConfigLoader {
                     .define("hideStealthHitbox", true);
 
             builder.pop();
+
+            builder.comment("Effect level caps", "效果等级上限",
+                    "Caps the effective level regardless of the source. Set to 0 for no limit.",
+                    "限制各类来源的效果参与计算时的等级。0 表示不限制。")
+                    .push("effectLevelCap");
+
+            goldenVowVictimMaxLevel = builder
+                    .comment("Each level reduces damage taken by 10%.",
+                            "每级减少 10% 所受伤害。")
+                    .defineInRange("goldenVowVictimMaxLevel", 0, 0, 255);
+
+            goldenVowAttackerMaxLevel = builder
+                    .comment("Each level increases damage dealt by 15%.",
+                            "每级增加 15% 造成的伤害。")
+                    .defineInRange("goldenVowAttackerMaxLevel", 0, 0, 255);
+
+            erdtreeProtectionMaxLevel = builder
+                    .comment("Each level reduces damage from non-living sources by 20%.",
+                            "伤害来源并非生物时，每级减少 20% 所受伤害。")
+                    .defineInRange("erdtreeProtectionMaxLevel", 0, 0, 255);
+
+            incisionMaxLevel = builder
+                    .comment("Limits the effects of Seppuku on attack damage, attack speed, armor and armor toughness.",
+                            "限制切腹对攻击力、攻击速度、护甲值和护甲韧性的影响。")
+                    .defineInRange("incisionMaxLevel", 0, 0, 255);
+
+            builder.pop();
+
+            builder.comment("Seppuku", "切腹",
+                    "Lethal damage settings for Seppuku.",
+                    "切腹的致命伤害设置。")
+                    .push("incision");
+
+            incisionLethalRetryInterval = builder
+                    .comment("Ticks between lethal hits if the target survives. The default is 10 ticks. Set to 1 to retry every tick.",
+                            "目标承受切腹的致命伤害后仍存活时，再次结算前等待的游戏刻数。默认 10 刻，设为 1 则每刻结算。")
+                    .defineInRange("lethalRetryInterval", 10, 1, 200);
+
+            builder.pop();
+
+            builder.comment("Burning", "燃烧",
+                    "Applies to Destined Death, Blade of Death, Black Flame Blade, Unendurable Frenzy and Frenzied Burst.",
+                    "适用于命定之死、死亡刀刃、黑焰刀刃、难耐癫火和划空癫火。")
+                    .push("burning");
+
+            refreshBurning = builder
+                    .comment("Repeat hits by the same attacker with the same enchantment replace the previous burn and restart its duration. Burns stack by default.",
+                            "同一攻击者以同一附魔再次命中时，新燃烧替换旧燃烧并重新计时。默认关闭，燃烧可以叠加。")
+                    .define("refreshInsteadOfStack", false);
+
+            builder.pop();
         }
     }
 
@@ -591,6 +650,19 @@ public final class ConfigLoader {
      */
     public static boolean hideStealthHitbox = true;
 
+    public static int goldenVowVictimMaxLevel = 0;
+    public static int goldenVowAttackerMaxLevel = 0;
+    public static int erdtreeProtectionMaxLevel = 0;
+    public static int incisionMaxLevel = 0;
+    public static int incisionLethalRetryInterval = 10;
+
+    public static boolean refreshBurning = false;
+
+    // level 是 amplifier + 1；cap 为 0 表示不限
+    public static int capEffectLevel(int level, int cap) {
+        return cap > 0 ? Math.min(level, cap) : level;
+    }
+
     /**
      * 从配置规范同步到静态字段
      * <p>
@@ -635,6 +707,14 @@ public final class ConfigLoader {
 
         // v2.5新增：同步隐身碰撞箱屏蔽开关
         hideStealthHitbox = COMMON.hideStealthHitbox.get();
+
+        goldenVowVictimMaxLevel = COMMON.goldenVowVictimMaxLevel.get();
+        goldenVowAttackerMaxLevel = COMMON.goldenVowAttackerMaxLevel.get();
+        erdtreeProtectionMaxLevel = COMMON.erdtreeProtectionMaxLevel.get();
+        incisionMaxLevel = COMMON.incisionMaxLevel.get();
+        incisionLethalRetryInterval = COMMON.incisionLethalRetryInterval.get();
+
+        refreshBurning = COMMON.refreshBurning.get();
 
         // 静态字段全部换完再递增版本号：isDisabled() 读到新版本号时一定能看到新的 uninstallEnchantment
         BAKE_GENERATION.incrementAndGet();
